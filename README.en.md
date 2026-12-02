@@ -9,10 +9,25 @@ more from an Android device when the display, touchscreen or USB port no longer 
 reliably. At the same time, the app checks battery, storage, sensors and system health and
 creates readable HTML/JSON reports.
 
-The user interface is entirely in German. All device access is **read-only** via the
-Android Debug Bridge (adb). No data on the phone is modified or deleted.
+The user interface is bilingual (German/English) – switchable in the status bar at the
+bottom. All device access is **read-only** via the Android Debug Bridge (adb). No data on
+the phone is modified or deleted.
 
 ![AndroRescue Logo](assets/androrescue.png)
+
+## Screenshots
+
+| Overview | Data rescue |
+|---|---|
+| ![Overview](assets/screenshots/overview_en.png) | ![Hardware check](assets/screenshots/check_en.png) |
+
+| Hardware check (German) | Tools (German) |
+|---|---|
+| ![Hardware check German](assets/screenshots/check_de.png) | ![Tools German](assets/screenshots/tools_de.png) |
+
+| Overview (German) | Data rescue (German) |
+|---|---|
+| ![Overview German](assets/screenshots/overview_de.png) | ![Data rescue German](assets/screenshots/rescue_de.png) |
 
 ---
 

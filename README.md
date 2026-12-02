@@ -13,11 +13,25 @@ mehr von einem Android-Gerät zu sichern, wenn Display, Touchscreen oder USB-Buc
 nicht mehr zuverlässig funktionieren. Gleichzeitig prüft die App Akku, Speicher, Sensoren
 und Systemzustand und erstellt lesbare HTML-/JSON-Berichte.
 
-Die Oberfläche ist vollständig auf Deutsch. Alle Gerätezugriffe erfolgen **lesend** über
-die Android Debug Bridge (adb). Es werden keine Daten auf dem Telefon verändert oder
-gelöscht.
+Die Oberfläche ist zweisprachig (Deutsch/English) – umschaltbar unten in der
+Statusleiste. Alle Gerätezugriffe erfolgen **lesend** über die Android Debug Bridge
+(adb). Es werden keine Daten auf dem Telefon verändert oder gelöscht.
 
 ![AndroRescue Logo](assets/androrescue.png)
+
+## Screenshots
+
+| Übersicht | Datenrettung |
+|---|---|
+| ![Übersicht](assets/screenshots/overview_de.png) | ![Datenrettung](assets/screenshots/rescue_de.png) |
+
+| Hardware-Check | Werkzeuge |
+|---|---|
+| ![Hardware-Check](assets/screenshots/check_de.png) | ![Werkzeuge](assets/screenshots/tools_de.png) |
+
+| Übersicht (English) | Hardware-Check (English) |
+|---|---|
+| ![Übersicht Englisch](assets/screenshots/overview_en.png) | ![Hardware-Check Englisch](assets/screenshots/check_en.png) |
 
 ---
 
