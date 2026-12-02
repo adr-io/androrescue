@@ -76,11 +76,11 @@ jobs:
           & "dist/AndroRescue-CLI.exe" selftest
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: ZIP packen
-        run: Compress-Archive -Path "dist/AndroRescue.exe","dist/AndroRescue-CLI.exe" -DestinationPath "dist/AndroRescue-1.0.0-windows-x64.zip" -Force
+        run: Compress-Archive -Path "dist/AndroRescue.exe","dist/AndroRescue-CLI.exe" -DestinationPath "dist/AndroRescue-1.1.0-windows-x64.zip" -Force
       - uses: actions/upload-artifact@v4
         with:
           name: AndroRescue-Windows
-          path: dist/AndroRescue-1.0.0-windows-x64.zip
+          path: dist/AndroRescue-1.1.0-windows-x64.zip
           if-no-files-found: error
 
   release:

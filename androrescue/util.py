@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 APP_NAME = "AndroRescue"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 APP_TAGLINE = "Android-Datenrettung & Hardware-Check"
 APP_ID = "androrescue"
 
