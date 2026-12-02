@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -372,6 +373,7 @@ def test_fastboot_parsers():
     assert "finished. total time: 0.001s" not in variables
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="sysfs ist Linux-spezifisch")
 def test_usb_sysfs_parsing(tmp_path):
     from androrescue.extras import parse_usb_sysfs
 
