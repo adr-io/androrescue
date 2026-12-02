@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+*.spec.bak
+
+# PyInstaller / AppImage
+AppDir/
+*.AppImage
+*.AppImage.zsync
+*.exe
+*.dll
+*.pyd
+dist-win/
+release/
+
+# Laufzeitdaten
+AndroRescue/
+*.log
+!errors.log
+!androrescue.log
+
+# Editoren / Betriebssystem
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

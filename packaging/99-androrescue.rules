@@ -1,0 +1,44 @@
+# AndroRescue – udev-Regeln für Android-Geräte unter Linux
+#
+# Installation:
+#   sudo cp packaging/99-androrescue.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules
+#   sudo udevadm trigger
+#
+# Danach das Gerät neu einstecken bzw. neu anmelden.
+# Die Regeln geben Mitgliedern der Gruppe "plugdev" Zugriff. Prüfen mit:
+#   groups
+# Ggf. zur Gruppe hinzufügen:
+#   sudo usermod -aG plugdev "$USER"
+#
+# Hinweis: Vendor-IDs decken die verbreitetsten Hersteller ab. Für exotische
+# Geräte die ID mit "lsusb" ermitteln und eine eigene Zeile ergänzen.
+
+# Google / Pixel / Nexus / Android-Debug-Bridge
+SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+# Samsung
+SUBSYSTEM=="usb", ATTR{idVendor}=="04e8", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+# Xiaomi / Redmi / POCO
+SUBSYSTEM=="usb", ATTR{idVendor}=="2717", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+# Huawei / Honor
+SUBSYSTEM=="usb", ATTR{idVendor}=="12d1", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+# OnePlus
+SUBSYSTEM=="usb", ATTR{idVendor}=="2a70", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+# Oppo
+SUBSYSTEM=="usb", ATTR{idVendor}=="22d9", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+# Realme / Vivo / iQOO
+SUBSYSTEM=="usb", ATTR{idVendor}=="2d95", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+# Sony
+SUBSYSTEM=="usb", ATTR{idVendor}=="0fce", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+# Motorola
+SUBSYSTEM=="usb", ATTR{idVendor}=="22b8", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+# LG
+SUBSYSTEM=="usb", ATTR{idVendor}=="1004", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+# HTC
+SUBSYSTEM=="usb", ATTR{idVendor}=="0bb4", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+# Nokia
+SUBSYSTEM=="usb", ATTR{idVendor}=="2e04", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+# Asus
+SUBSYSTEM=="usb", ATTR{idVendor}=="0b05", MODE="0666", GROUP="plugdev", TAG+="uaccess"
+# Fairphone
+SUBSYSTEM=="usb", ATTR{idVendor}=="2ae5", MODE="0666", GROUP="plugdev", TAG+="uaccess"

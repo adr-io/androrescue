@@ -1,0 +1,103 @@
+name: Build
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Systempakete
+        run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb
+      - name: Abhängigkeiten
+        run: python -m pip install --upgrade pip pytest pyinstaller
+      - name: Unit-Tests
+        run: python -m pytest -q
+      - name: Selbsttest
+        run: python -m androrescue selftest
+      - name: GUI-Start (headless)
+        run: timeout 8 xvfb-run -a python -m androrescue gui || test $? -eq 124
+
+  linux:
+    name: AppImage
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Systempakete
+        run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb file curl
+      - name: Abhängigkeiten
+        run: python -m pip install --upgrade pip pytest pyinstaller
+      - name: AppImage bauen
+        run: |
+          chmod +x packaging/build_appimage.sh
+          ./packaging/build_appimage.sh
+      - name: AppImage testen
+        run: |
+          ./dist/AndroRescue-*-x86_64.AppImage --appimage-extract-and-run --version
+          ./dist/AndroRescue-*-x86_64.AppImage --appimage-extract-and-run selftest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AndroRescue-AppImage
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+  windows:
+    name: Windows EXE
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Abhängigkeiten
+        run: python -m pip install --upgrade pip pytest pyinstaller
+      - name: Tests
+        run: python -m pytest -q
+      - name: EXE bauen
+        run: python -m PyInstaller --noconfirm --clean --distpath dist --workpath build/pyinstaller packaging/androrescue.spec
+      - name: Selbsttest der CLI-EXE
+        run: |
+          & "dist/AndroRescue-CLI.exe" selftest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: ZIP packen
+        run: Compress-Archive -Path "dist/AndroRescue.exe","dist/AndroRescue-CLI.exe" -DestinationPath "dist/AndroRescue-1.0.0-windows-x64.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AndroRescue-Windows
+          path: dist/AndroRescue-1.0.0-windows-x64.zip
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Dateien sammeln
+        run: |
+          mkdir -p release
+          find artifacts -type f \( -name "*.AppImage" -o -name "*.zip" \) -exec cp {} release/ \;
+          ls -lh release
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true

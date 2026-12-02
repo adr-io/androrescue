@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=AndroRescue
+GenericName=Android-Datenrettung
+Comment=Datenrettung und Hardware-Check für Android-Geräte über ADB
+Exec=AndroRescue
+Icon=androrescue
+Terminal=false
+Categories=Utility;
+Keywords=Android;ADB;Datenrettung;Data Recovery;Hardware;Diagnose;Handy;Smartphone;
+StartupWMClass=AndroRescue
+StartupNotify=true
