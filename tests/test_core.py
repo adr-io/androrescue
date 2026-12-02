@@ -458,3 +458,25 @@ def test_cli_global_device_before_and_after_subcommand():
     assert parser.parse_args(["--device", "ABC", "info"]).device == "ABC"
     assert parser.parse_args(["info", "--device", "ABC"]).device == "ABC"
     assert parser.parse_args(["info"]).device is None
+
+
+def test_mtp_status_text_reports_capability(monkeypatch):
+    from androrescue import extras
+
+    monkeypatch.setattr(extras, "gvfs_mtp_mounts", lambda: [])
+    monkeypatch.setattr(extras, "mtp_mount_backends", lambda: [])
+    monkeypatch.setattr(extras, "mtp_backends", lambda: [])
+    assert "Kein MTP-Werkzeug" in extras.mtp_status_text()
+
+    monkeypatch.setattr(extras, "mtp_backends", lambda: [("mtp-detect", "/usr/bin/mtp-detect")])
+    assert "Nur Diagnose" in extras.mtp_status_text()
+
+    monkeypatch.setattr(
+        extras, "mtp_mount_backends", lambda: [("simple-mtpfs", "/usr/bin/simple-mtpfs")]
+    )
+    assert "Bereit" in extras.mtp_status_text()
+
+    monkeypatch.setattr(
+        extras, "gvfs_mtp_mounts", lambda: [Path("/run/user/1000/gvfs/mtp:host=test")]
+    )
+    assert "Eingebunden:" in extras.mtp_status_text()

@@ -19,6 +19,7 @@ from ..extras import (
     mount_mtp,
     mtp_backends,
     mtp_mount_backends,
+    mtp_status_text,
     scrcpy_command,
     screenrecord_remote_name,
     usb_devices,
@@ -319,6 +320,7 @@ class ToolsMixin:
         self._update_scrcpy_status()
         self._refresh_external_tools()
         self._update_usb_status()
+        self._refresh_mtp_status()
 
     # --------------------------------------------------------------- Eingaben
     def _shell(self, command: str, label: str) -> None:
@@ -885,6 +887,10 @@ class ToolsMixin:
         self._run_task("usb_diagnose", work, on_done=done)
 
     # -------------------------------------------------------- MTP & Aufnahme
+    def _refresh_mtp_status(self) -> None:
+        if hasattr(self, "mtp_status_var"):
+            self.mtp_status_var.set(mtp_status_text())
+
     def _mtp_open(self) -> None:
         mounts = gvfs_mtp_mounts()
         if mounts:

@@ -733,6 +733,18 @@ def gvfs_mtp_mounts() -> list[Path]:
     )
 
 
+def mtp_status_text() -> str:
+    """Kurzer Status für die Oberfläche: eingebunden, bereit oder nur Diagnose."""
+    mounts = gvfs_mtp_mounts()
+    if mounts:
+        return f"Eingebunden: {mounts[0]}"
+    if mtp_mount_backends():
+        return "Bereit zum Einbinden – Telefon entsperren und USB-Modus „Dateiübertragung“ wählen."
+    if mtp_backends():
+        return "Nur Diagnose verfügbar – für Dateizugriff simple-mtpfs oder jmtpfs installieren."
+    return "Kein MTP-Werkzeug gefunden – simple-mtpfs oder jmtpfs installieren."
+
+
 def mount_mtp(backend: str, mountpoint: str | Path, timeout: float = 60.0) -> str:
     path = find_external(backend) if backend in MTP_MOUNTABLE else None
     if not path:
