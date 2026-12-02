@@ -7,9 +7,10 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 import tkinter as tk
 
+from ..i18n import tr, tr_plural
 from ..info import HardwareChecker, STATUS_LABELS, STATUS_SYMBOLS
 from ..report import hardware_json, hardware_report_html, write_text
-from ..util import now_stamp, plural, safe_component
+from ..util import now_stamp, safe_component
 from .theme import ACCENT, AMBER, BLUE, CARD, MUTED, RED
 
 
@@ -22,22 +23,22 @@ class CheckMixin:
         toolbar = ttk.Frame(tab, style="Card.TFrame", padding=12)
         toolbar.grid(row=0, column=0, sticky="ew", pady=(0, 8))
         self.check_start_btn = ttk.Button(
-            toolbar, text="Hardware-Check starten", style="Accent.TButton", command=self.start_check
+            toolbar, text=tr("Hardware-Check starten"), style="Accent.TButton", command=self.start_check
         )
         self.check_start_btn.pack(side="left")
         self.check_html_btn = ttk.Button(
-            toolbar, text="HTML speichern", command=self._save_check_html, state="disabled"
+            toolbar, text=tr("HTML speichern"), command=self._save_check_html, state="disabled"
         )
         self.check_html_btn.pack(side="left", padx=8)
         self.check_json_btn = ttk.Button(
-            toolbar, text="JSON speichern", command=self._save_check_json, state="disabled"
+            toolbar, text=tr("JSON speichern"), command=self._save_check_json, state="disabled"
         )
         self.check_json_btn.pack(side="left")
         self.check_open_btn = ttk.Button(
-            toolbar, text="Im Browser öffnen", command=self._open_check_html, state="disabled"
+            toolbar, text=tr("Im Browser öffnen"), command=self._open_check_html, state="disabled"
         )
         self.check_open_btn.pack(side="left", padx=8)
-        self.check_summary_var = tk.StringVar(value="Noch kein Check durchgeführt.")
+        self.check_summary_var = tk.StringVar(value=tr("Noch kein Check durchgeführt."))
         ttk.Label(toolbar, textvariable=self.check_summary_var, style="CardMuted.TLabel").pack(
             side="left", padx=(16, 0)
         )
@@ -59,10 +60,10 @@ class CheckMixin:
             show="headings",
             selectmode="browse",
         )
-        self.check_tree.heading("group", text="Bereich")
-        self.check_tree.heading("title", text="Prüfung")
-        self.check_tree.heading("value", text="Wert")
-        self.check_tree.heading("status", text="Status")
+        self.check_tree.heading("group", text=tr("Bereich"))
+        self.check_tree.heading("title", text=tr("Prüfung"))
+        self.check_tree.heading("value", text=tr("Wert"))
+        self.check_tree.heading("status", text=tr("Status"))
         self.check_tree.column("group", width=150, stretch=False)
         self.check_tree.column("title", width=250, stretch=False)
         self.check_tree.column("value", width=430, stretch=True)
@@ -77,7 +78,7 @@ class CheckMixin:
         self.check_tree.tag_configure("info", foreground=BLUE, background=CARD)
         self.check_tree.bind("<<TreeviewSelect>>", self._check_selected)
 
-        ttk.Label(lower, text="Details", style="CardTitle.TLabel").grid(row=0, column=0, sticky="w")
+        ttk.Label(lower, text=tr("Details"), style="CardTitle.TLabel").grid(row=0, column=0, sticky="w")
         self.check_detail = tk.Text(
             lower,
             height=4,
@@ -99,14 +100,14 @@ class CheckMixin:
         if not device:
             return
         if self._task_running:
-            messagebox.showinfo("Bitte warten", "Es läuft bereits eine Aufgabe.", parent=self)
+            messagebox.showinfo(tr("Bitte warten"), tr("Es läuft bereits eine Aufgabe."), parent=self)
             return
         self.notebook.select(self.tab_check)
         self.check_tree.delete(*self.check_tree.get_children())
         self._detail_map.clear()
-        self.check_summary_var.set("Hardware-Check läuft …")
-        self._set_status("Hardware-Check läuft …")
-        self._log(f"Hardware-Check für {device.display_model} gestartet.", "muted")
+        self.check_summary_var.set(tr("Hardware-Check läuft …"))
+        self._set_status(tr("Hardware-Check läuft …"))
+        self._log(tr("Hardware-Check für {model} gestartet.", model=device.display_model), "muted")
         adb = self.adb
         serial = device.serial
 
@@ -122,7 +123,11 @@ class CheckMixin:
 
     def _check_progress(self, text: str) -> None:
         self.check_summary_var.set(text)
-        self._set_status(f"Hardware-Check: {text}")
+        self._set_status(tr("Hardware-Check: {text}", text=text))
+
+    @staticmethod
+    def _count_text(word_key: str, plural_key: str, count: int) -> str:
+        return f"{count} {tr_plural(count, word_key, plural_key)}"
 
     def _check_done(self, report) -> None:
         self.report = report
@@ -130,7 +135,7 @@ class CheckMixin:
         self._detail_map.clear()
         for check in report.checks:
             symbol = STATUS_SYMBOLS.get(check.status, "i")
-            label = f"{symbol} {STATUS_LABELS.get(check.status, check.status)}"
+            label = f"{symbol} {tr(STATUS_LABELS.get(check.status, check.status))}"
             item = self.check_tree.insert(
                 "",
                 "end",
@@ -139,18 +144,26 @@ class CheckMixin:
             )
             self._detail_map[item] = check.detail or f"{check.group} · {check.title}: {check.value}"
         counts = report.counts()
-        self.check_summary_var.set(
-            f"{counts['ok']} OK · {counts['warn']} {plural(counts['warn'], 'Hinweis', 'Hinweise')} "
-            f"· {counts['fail']} {plural(counts['fail'], 'Fehler', 'Fehler')} "
-            f"· {counts['info']} {plural(counts['info'], 'Info', 'Infos')} → {report.verdict}"
+        summary = " · ".join(
+            (
+                f"{counts['ok']} OK",
+                self._count_text("Hinweis", "Hinweise", counts["warn"]),
+                tr("{n} Fehler", n=counts["fail"]),
+                self._count_text("Info", "Infos", counts["info"]),
+            )
         )
+        self.check_summary_var.set(f"{summary} → {report.verdict}")
         for button in (self.check_html_btn, self.check_json_btn, self.check_open_btn):
             button.configure(state="normal")
-        self._set_status(f"Hardware-Check: {report.verdict}")
+        self._set_status(tr("Hardware-Check: {verdict}", verdict=report.verdict))
         self._log(
-            f"Hardware-Check fertig: {report.verdict} "
-            f"({counts['ok']} OK, {counts['warn']} {plural(counts['warn'], 'Hinweis', 'Hinweise')}, "
-            f"{counts['fail']} {plural(counts['fail'], 'Fehler', 'Fehler')}).",
+            tr(
+                "Hardware-Check fertig: {verdict} ({ok} OK, {warn}, {fail}).",
+                verdict=report.verdict,
+                ok=counts["ok"],
+                warn=self._count_text("Hinweis", "Hinweise", counts["warn"]),
+                fail=tr("{n} Fehler", n=counts["fail"]),
+            ),
             "ok" if report.verdict_status == "ok" else "warn",
         )
         if report.checks:
@@ -158,10 +171,10 @@ class CheckMixin:
             self._check_selected()
 
     def _check_error(self, exc) -> None:
-        self.check_summary_var.set(f"Fehler: {exc}")
-        self._set_status("Hardware-Check fehlgeschlagen")
-        self._log(f"Hardware-Check fehlgeschlagen: {exc}", "error")
-        messagebox.showerror("Hardware-Check", str(exc), parent=self)
+        self.check_summary_var.set(tr("Fehler: {exc}", exc=exc))
+        self._set_status(tr("Hardware-Check fehlgeschlagen"))
+        self._log(tr("Hardware-Check fehlgeschlagen: {exc}", exc=exc), "error")
+        messagebox.showerror(tr("Hardware-Check"), str(exc), parent=self)
 
     def _check_selected(self, _event=None) -> None:
         selection = self.check_tree.selection()
@@ -185,51 +198,51 @@ class CheckMixin:
 
     def _save_check_html(self, open_after: bool = False) -> None:
         if not self.report:
-            messagebox.showinfo("Hardware-Check", "Bitte zuerst einen Hardware-Check durchführen.", parent=self)
+            messagebox.showinfo(tr("Hardware-Check"), tr("Bitte zuerst einen Hardware-Check durchführen."), parent=self)
             return
         path = filedialog.asksaveasfilename(
             parent=self,
-            title="HTML-Bericht speichern",
+            title=tr("HTML-Bericht speichern"),
             defaultextension=".html",
             initialfile=self._default_report_path("html").name,
             initialdir=str(self._default_report_path("html").parent),
-            filetypes=[("HTML", "*.html"), ("Alle Dateien", "*")],
+            filetypes=[("HTML", "*.html"), (tr("Alle Dateien"), "*")],
         )
         if not path:
             return
         try:
             write_text(path, hardware_report_html(self.report))
         except OSError as exc:
-            messagebox.showerror("Speichern", str(exc), parent=self)
+            messagebox.showerror(tr("Speichern"), str(exc), parent=self)
             return
         self.check_html_path = path
-        self._add_report("Hardware-Check (HTML)", path)
-        self._log(f"Hardware-Bericht gespeichert: {path}", "ok")
-        if open_after or self._ask_yes_no("Bericht", "HTML-Bericht jetzt öffnen?"):
+        self._add_report(tr("Hardware-Check (HTML)"), path)
+        self._log(tr("Hardware-Bericht gespeichert: {path}", path=path), "ok")
+        if open_after or self._ask_yes_no(tr("Bericht"), tr("HTML-Bericht jetzt öffnen?")):
             self._open_path(path)
 
     def _save_check_json(self) -> None:
         if not self.report:
-            messagebox.showinfo("Hardware-Check", "Bitte zuerst einen Hardware-Check durchführen.", parent=self)
+            messagebox.showinfo(tr("Hardware-Check"), tr("Bitte zuerst einen Hardware-Check durchführen."), parent=self)
             return
         path = filedialog.asksaveasfilename(
             parent=self,
-            title="JSON-Bericht speichern",
+            title=tr("JSON-Bericht speichern"),
             defaultextension=".json",
             initialfile=self._default_report_path("json").name,
             initialdir=str(self._default_report_path("json").parent),
-            filetypes=[("JSON", "*.json"), ("Alle Dateien", "*")],
+            filetypes=[("JSON", "*.json"), (tr("Alle Dateien"), "*")],
         )
         if not path:
             return
         try:
             write_text(path, json.dumps(hardware_json(self.report), indent=2, ensure_ascii=False))
         except OSError as exc:
-            messagebox.showerror("Speichern", str(exc), parent=self)
+            messagebox.showerror(tr("Speichern"), str(exc), parent=self)
             return
-        self._add_report("Hardware-Check (JSON)", path)
-        self._log(f"Hardware-JSON gespeichert: {path}", "ok")
-        if self._ask_yes_no("Bericht", "JSON-Datei im Texteditor öffnen?"):
+        self._add_report(tr("Hardware-Check (JSON)"), path)
+        self._log(tr("Hardware-JSON gespeichert: {path}", path=path), "ok")
+        if self._ask_yes_no(tr("Bericht"), tr("JSON-Datei im Texteditor öffnen?")):
             self._open_path(path)
 
     def _open_check_html(self) -> None:
@@ -239,4 +252,4 @@ class CheckMixin:
         elif self.report:
             self._save_check_html(open_after=True)
         else:
-            messagebox.showinfo("Hardware-Check", "Bitte zuerst einen Hardware-Check durchführen.", parent=self)
+            messagebox.showinfo(tr("Hardware-Check"), tr("Bitte zuerst einen Hardware-Check durchführen."), parent=self)

@@ -53,6 +53,9 @@ Android Debug Bridge (adb). No data on the phone is modified or deleted.
 - **Wireless ADB:** connect and pair (Android 11+), if the USB port is broken.
 - **Reports:** standalone HTML files (readable without an internet connection) and JSON
   for further processing.
+- **Bilingual (DE/EN):** switch the language between German and English at any time
+  using the selector at the bottom of the status bar. The choice is saved and the
+  window rebuilds immediately in the selected language.
 
 ## Requirements
 

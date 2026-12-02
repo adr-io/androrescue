@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from .adb import Adb, AdbError, DeviceError
+from .i18n import tr
 from .parsers import (
     battery_health_label,
     battery_status_label,
@@ -69,11 +70,11 @@ class HardwareReport:
         counts = self.counts()
         if counts["fail"]:
             count = counts["fail"]
-            return f"{count} kritischer Befund" if count == 1 else f"{count} kritische Befunde"
+            return tr("{n} kritischer Befund", n=count) if count == 1 else tr("{n} kritische Befunde", n=count)
         if counts["warn"]:
             count = counts["warn"]
-            return f"{count} Auffälligkeit" if count == 1 else f"{count} Auffälligkeiten"
-        return "Keine Auffälligkeiten"
+            return tr("{n} Auffälligkeit", n=count) if count == 1 else tr("{n} Auffälligkeiten", n=count)
+        return tr("Keine Auffälligkeiten")
 
     @property
     def verdict_status(self) -> str:
@@ -138,7 +139,7 @@ class HardwareChecker:
         return output
 
     def collect(self) -> HardwareReport:
-        self._p("Gerätedaten lesen …")
+        self._p(tr("Gerätedaten lesen …"))
         props = {}
         try:
             props = self.adb.props(self.serial)
@@ -146,14 +147,16 @@ class HardwareChecker:
             raise DeviceError(str(exc)) from exc
         if not props:
             raise DeviceError(
-                "Es konnten keine Systemeigenschaften gelesen werden. "
-                "Ist das Gerät entsperrt und autorisiert?"
+                tr(
+                    "Es konnten keine Systemeigenschaften gelesen werden. "
+                    "Ist das Gerät entsperrt und autorisiert?"
+                )
             )
         self.raw["props"] = "\n".join(f"[{k}]: [{v}]" for k, v in sorted(props.items()))
 
         manufacturer = props.get("ro.product.manufacturer", "").strip()
         model = props.get("ro.product.model", "").strip()
-        model_full = " ".join(part for part in (manufacturer, model) if part) or "Android-Gerät"
+        model_full = " ".join(part for part in (manufacturer, model) if part) or tr("Android-Gerät")
         release = props.get("ro.build.version.release", "?")
         sdk = props.get("ro.build.version.sdk", "?")
         build_id = props.get("ro.build.display.id", props.get("ro.build.id", "?"))
@@ -169,7 +172,7 @@ class HardwareChecker:
 
         def add_storage(group: str, title: str, row: dict | None, detail_prefix: str = "") -> None:
             if not row:
-                add(group, title, "nicht ermittelbar", "warn", detail_prefix)
+                add(group, title, tr("nicht ermittelbar"), "warn", detail_prefix)
                 return
             percent = int(row.get("use_percent", 0))
             free = int(row.get("available_kb", 0)) * 1024
@@ -179,39 +182,60 @@ class HardwareChecker:
                 status = "fail"
             elif percent >= 90:
                 status = "warn"
-            detail = f"Belegt: {human_size(used)} · Frei: {human_size(free)} · Mount: {row.get('mount')}"
+            detail = tr(
+                "Belegt: {used} · Frei: {free} · Mount: {mount}",
+                used=human_size(used),
+                free=human_size(free),
+                mount=row.get("mount"),
+            )
             if detail_prefix:
                 detail = detail_prefix + "\n" + detail
-            add(group, title, f"{percent} % belegt ({human_size(free)} frei)", status, detail)
+            add(
+                group,
+                title,
+                tr("{percent} % belegt ({free} frei)", percent=percent, free=human_size(free)),
+                status,
+                detail,
+            )
 
         # ---------------------------------------------------------------- Gerät
-        self._p("Gerätestatus …")
+        self._p(tr("Gerätestatus …"))
         uptime = parse_uptime(self._sh("uptime", "cat /proc/uptime", timeout=10))
         kernel = self._sh("kernel", "uname -a", timeout=10) or props.get("ro.kernel.version", "")
-        add("Gerät", "Modell", model_full, "ok", f"Gerät: {props.get('ro.product.device', '?')}")
-        add("Gerät", "Android-Version", f"{release} (API {sdk})", "ok")
         add(
-            "Gerät",
-            "Build",
+            tr("Gerät"),
+            tr("Modell"),
+            model_full,
+            "ok",
+            tr("Gerät: {device}", device=props.get("ro.product.device", "?")),
+        )
+        add(tr("Gerät"), tr("Android-Version"), f"{release} (API {sdk})", "ok")
+        add(
+            tr("Gerät"),
+            tr("Build"),
             build_id,
             "info",
-            f"Typ: {props.get('ro.build.type', '?')}\nFingerprint: {fingerprint}",
+            tr(
+                "Typ: {type}\nFingerprint: {fingerprint}",
+                type=props.get("ro.build.type", "?"),
+                fingerprint=fingerprint,
+            ),
         )
         add(
-            "Gerät",
-            "Seriennummer",
+            tr("Gerät"),
+            tr("Seriennummer"),
             props.get("ro.serialno", self.serial) or self.serial,
             "info",
-            f"ADB-Seriennummer: {self.serial}",
+            tr("ADB-Seriennummer: {serial}", serial=self.serial),
         )
         if uptime:
-            add("Gerät", "Laufzeit", human_duration(uptime), "info")
+            add(tr("Gerät"), tr("Laufzeit"), human_duration(uptime), "info")
         if kernel:
-            add("Gerät", "Kernel", kernel.split(" #")[0], "info", kernel)
-        add("Gerät", "Bootloader", props.get("ro.bootloader", "?"), "info")
+            add(tr("Gerät"), tr("Kernel"), kernel.split(" #")[0], "info", kernel)
+        add(tr("Gerät"), tr("Bootloader"), props.get("ro.bootloader", "?"), "info")
 
         # ---------------------------------------------------------------- Akku
-        self._p("Akku prüfen …")
+        self._p(tr("Akku prüfen …"))
         battery_raw = self._sh("battery", "dumpsys battery", timeout=25)
         battery = parse_battery(battery_raw)
         sysfs_raw = self._sh(
@@ -233,18 +257,18 @@ class HardwareChecker:
             status_code = battery.get("status", "")
             status = "ok" if level_pct > 15 or level_pct < 0 else "warn"
             add(
-                "Akku",
-                "Ladezustand",
+                tr("Akku"),
+                tr("Ladezustand"),
                 f"{level_pct} %" if level_pct >= 0 else level,
                 status,
-                f"Status: {battery_status_label(status_code)}",
+                tr("Status: {status}", status=battery_status_label(status_code)),
             )
             add(
-                "Akku",
-                "Zustand",
+                tr("Akku"),
+                tr("Zustand"),
                 battery_health_label(battery.get("health")),
                 self._battery_health_status(battery.get("health")),
-                "Aus dumpsys battery (Herstellerangabe).",
+                tr("Aus dumpsys battery (Herstellerangabe)."),
             )
             temperature_raw = battery.get("temperature", "")
             try:
@@ -257,24 +281,24 @@ class HardwareChecker:
                     temp_status = "fail"
                 elif temperature >= 40 or temperature <= 0:
                     temp_status = "warn"
-                add("Akku", "Temperatur", f"{temperature:.1f} °C", temp_status)
+                add(tr("Akku"), tr("Temperatur"), f"{temperature:.1f} °C", temp_status)
             try:
                 voltage = int(float(battery.get("voltage", "0"))) / 1000.0
             except ValueError:
                 voltage = 0.0
             if voltage:
-                add("Akku", "Spannung", f"{voltage:.2f} V", "ok")
+                add(tr("Akku"), tr("Spannung"), f"{voltage:.2f} V", "ok")
             plugged = []
             if str(battery.get("ac_powered", "")).lower() == "true":
-                plugged.append("Netzteil")
+                plugged.append(tr("Netzteil"))
             if str(battery.get("usb_powered", "")).lower() == "true":
                 plugged.append("USB")
             if str(battery.get("wireless_powered", "")).lower() == "true":
                 plugged.append("Wireless")
             add(
-                "Akku",
-                "Stromversorgung",
-                ", ".join(plugged) if plugged else "Akku",
+                tr("Akku"),
+                tr("Stromversorgung"),
+                ", ".join(plugged) if plugged else tr("Akku"),
                 "info",
                 f"Charge counter: {battery.get('charge_counter', '?')}",
             )
@@ -287,8 +311,8 @@ class HardwareChecker:
                 if health_pct < 70:
                     health_status = "fail"
                 add(
-                    "Akku",
-                    "Kapazität (geschätzt)",
+                    tr("Akku"),
+                    tr("Kapazität (geschätzt)"),
                     f"{health_pct} %",
                     health_status,
                     f"full={full} µAh, design={design} µAh",
@@ -296,20 +320,26 @@ class HardwareChecker:
             cycles = self._int(sysfs.get("cycle_count"))
             if cycles:
                 add(
-                    "Akku",
-                    "Ladezyklen",
+                    tr("Akku"),
+                    tr("Ladezyklen"),
                     str(cycles),
                     "warn" if cycles > 800 else "ok",
-                    "Herstellerzähler, nicht auf allen Geräten verfügbar.",
+                    tr("Herstellerzähler, nicht auf allen Geräten verfügbar."),
                 )
             current = self._int(sysfs.get("current_now"))
             if current:
-                add("Akku", "Stromstärke", f"{current / 1000.0:.0f} mA", "info")
+                add(tr("Akku"), tr("Stromstärke"), f"{current / 1000.0:.0f} mA", "info")
         else:
-            add("Akku", "Akkudaten", "nicht verfügbar", "warn", "dumpsys battery lieferte keine Daten.")
+            add(
+                tr("Akku"),
+                tr("Akkudaten"),
+                tr("nicht verfügbar"),
+                "warn",
+                tr("dumpsys battery lieferte keine Daten."),
+            )
 
         # ------------------------------------------------------------- Speicher
-        self._p("Speicher prüfen …")
+        self._p(tr("Speicher prüfen …"))
         df_raw = self._sh("df", "df -k /data /sdcard /storage/emulated 2>/dev/null", timeout=25)
         df_rows = parse_df(df_raw)
         data_row = next((row for row in df_rows if str(row.get("mount")) == "/data"), None)
@@ -318,17 +348,17 @@ class HardwareChecker:
             None,
         )
         if not df_rows:
-            add("Speicher", "Speicherbelegung", "nicht ermittelbar", "warn", "df lieferte keine Daten.")
+            add(tr("Speicher"), tr("Speicherbelegung"), tr("nicht ermittelbar"), "warn", tr("df lieferte keine Daten."))
         else:
             if data_row:
-                add_storage("Speicher", "Datenspeicher (/data)", data_row)
+                add_storage(tr("Speicher"), tr("Datenspeicher (/data)"), data_row)
             if emulated_row and (not data_row or emulated_row.get("mount") != data_row.get("mount")):
-                add_storage("Speicher", "Interner Speicher (/sdcard)", emulated_row)
+                add_storage(tr("Speicher"), tr("Interner Speicher (/sdcard)"), emulated_row)
             if not data_row and not emulated_row:
-                add_storage("Speicher", "Speicher", df_rows[0])
+                add_storage(tr("Speicher"), tr("Speicher"), df_rows[0])
 
         # ------------------------------------------------------------------ RAM
-        self._p("Arbeitsspeicher …")
+        self._p(tr("Arbeitsspeicher …"))
         mem = parse_meminfo(self._sh("meminfo", "cat /proc/meminfo", timeout=15))
         total_kb = mem.get("MemTotal", 0)
         available_kb = mem.get("MemAvailable", mem.get("MemFree", 0))
@@ -338,15 +368,29 @@ class HardwareChecker:
             if free_pct < 5:
                 ram_status = "fail"
             swap_total = mem.get("SwapTotal", 0)
-            detail = f"Verfügbar: {human_size(available_kb * 1024)} von {human_size(total_kb * 1024)}"
+            detail = tr(
+                "Verfügbar: {available} von {total}",
+                available=human_size(available_kb * 1024),
+                total=human_size(total_kb * 1024),
+            )
             if swap_total:
-                detail += f"\nSwap: {human_size(mem.get('SwapFree', 0) * 1024)} frei von {human_size(swap_total * 1024)}"
-            add("Speicher", "Arbeitsspeicher (RAM)", f"{free_pct:.0f} % frei", ram_status, detail)
+                detail += "\n" + tr(
+                    "Swap: {free} frei von {total}",
+                    free=human_size(mem.get("SwapFree", 0) * 1024),
+                    total=human_size(swap_total * 1024),
+                )
+            add(
+                tr("Speicher"),
+                tr("Arbeitsspeicher (RAM)"),
+                tr("{percent} % frei", percent=f"{free_pct:.0f}"),
+                ram_status,
+                detail,
+            )
         else:
-            add("Speicher", "Arbeitsspeicher (RAM)", "nicht ermittelbar", "warn")
+            add(tr("Speicher"), tr("Arbeitsspeicher (RAM)"), tr("nicht ermittelbar"), "warn")
 
         # ------------------------------------------------------------------ CPU
-        self._p("Prozessor …")
+        self._p(tr("Prozessor …"))
         cpuinfo = self._sh("cpuinfo", "cat /proc/cpuinfo", timeout=15)
         cores = len(re.findall(r"^processor\s*:", cpuinfo, flags=re.MULTILINE))
         cpu_max_raw = self._sh(
@@ -360,40 +404,40 @@ class HardwareChecker:
         soc_manufacturer = props.get("ro.soc.manufacturer", "")
         soc_text = f"{soc_manufacturer} {soc}".strip() if soc_manufacturer else soc
         add(
-            "Prozessor",
-            "SoC",
+            tr("Prozessor"),
+            tr("SoC"),
             soc_text,
             "ok" if soc != "?" else "info",
-            f"Hardware: {props.get('ro.hardware', '?')}",
+            tr("Hardware: {hardware}", hardware=props.get("ro.hardware", "?")),
         )
         if cores:
-            add("Prozessor", "Kerne", str(cores), "ok")
+            add(tr("Prozessor"), tr("Kerne"), str(cores), "ok")
         if freqs:
-            add("Prozessor", "Max. Takt", f"{max(freqs) / 1_000_000:.2f} GHz", "info")
-        add("Prozessor", "ABI", props.get("ro.product.cpu.abi", "?"), "info")
+            add(tr("Prozessor"), tr("Max. Takt"), f"{max(freqs) / 1_000_000:.2f} GHz", "info")
+        add(tr("Prozessor"), tr("ABI"), props.get("ro.product.cpu.abi", "?"), "info")
 
         # --------------------------------------------------------------- Display
-        self._p("Display …")
+        self._p(tr("Display …"))
         wm_raw = self._sh("wm", "wm size; wm density", timeout=15)
         wm = parse_wm_size(wm_raw)
         physical = wm.get("physical")
         override = wm.get("override")
-        add("Display", "Auflösung", physical or "nicht ermittelbar", "ok" if physical else "warn")
+        add(tr("Display"), tr("Auflösung"), physical or tr("nicht ermittelbar"), "ok" if physical else "warn")
         if wm.get("density_physical"):
-            add("Display", "Dichte", f"{wm['density_physical']} dpi", "info")
+            add(tr("Display"), tr("Dichte"), f"{wm['density_physical']} dpi", "info")
         if override and override != physical:
             add(
-                "Display",
-                "Auflösung überschrieben",
+                tr("Display"),
+                tr("Auflösung überschrieben"),
                 override,
                 "warn",
-                "Eine Override-Auflösung kann auf eine Anpassung/Einstellung hindeuten.",
+                tr("Eine Override-Auflösung kann auf eine Anpassung/Einstellung hindeuten."),
             )
         if wm.get("density_override"):
-            add("Display", "Dichte überschrieben", f"{wm['density_override']} dpi", "info")
+            add(tr("Display"), tr("Dichte überschrieben"), f"{wm['density_override']} dpi", "info")
 
         # -------------------------------------------------- Sensoren & Eingabe
-        self._p("Sensoren und Eingabegeräte …")
+        self._p(tr("Sensoren und Eingabegeräte …"))
         sensors_raw = self._sh(
             "sensors",
             "dumpsys sensorservice | grep -E \"type: android.sensor\" | head -80",
@@ -402,11 +446,11 @@ class HardwareChecker:
         sensors = parse_sensors(sensors_raw)
         sensor_status = "ok" if len(sensors) >= 3 else ("warn" if sensors else "fail")
         add(
-            "Sensoren & Eingabe",
-            "Sensoren",
-            f"{len(sensors)} erkannt" if sensors else "keine erkannt",
+            tr("Sensoren & Eingabe"),
+            tr("Sensoren"),
+            tr("{n} erkannt", n=len(sensors)) if sensors else tr("keine erkannt"),
             sensor_status,
-            ", ".join(sensors[:15]) if sensors else "sensorservice lieferte keine Sensortypen.",
+            ", ".join(sensors[:15]) if sensors else tr("sensorservice lieferte keine Sensortypen."),
         )
         input_raw = self._sh(
             "input",
@@ -415,26 +459,26 @@ class HardwareChecker:
         )
         touches = parse_touchscreens(input_raw)
         add(
-            "Sensoren & Eingabe",
-            "Touchscreen",
-            ", ".join(touches[:3]) if touches else "nicht erkannt",
+            tr("Sensoren & Eingabe"),
+            tr("Touchscreen"),
+            ", ".join(touches[:3]) if touches else tr("nicht erkannt"),
             "ok" if touches else "warn",
-            "Ein fehlender Eintrag kann auch an Berechtigungen liegen.",
+            tr("Ein fehlender Eintrag kann auch an Berechtigungen liegen."),
         )
         input_count = count_input_devices(input_raw)
         if input_count:
-            add("Sensoren & Eingabe", "Eingabegeräte", str(input_count), "info")
+            add(tr("Sensoren & Eingabe"), tr("Eingabegeräte"), str(input_count), "info")
         location_mode = self._sh("location_mode", "settings get secure location_mode", timeout=10)
         location_label = {
-            "0": "Aus",
-            "1": "Nur Sensoren",
-            "2": "Energiesparen",
-            "3": "Hohe Genauigkeit",
-        }.get(location_mode.strip(), location_mode or "unbekannt")
-        add("Sensoren & Eingabe", "Standortmodus", location_label, "info")
+            "0": tr("Aus"),
+            "1": tr("Nur Sensoren"),
+            "2": tr("Energiesparen"),
+            "3": tr("Hohe Genauigkeit"),
+        }.get(location_mode.strip(), location_mode or tr("unbekannt"))
+        add(tr("Sensoren & Eingabe"), tr("Standortmodus"), location_label, "info")
 
         # --------------------------------------------------------- Kamera/Audio
-        self._p("Kamera und Audio …")
+        self._p(tr("Kamera und Audio …"))
         features_raw = self._sh("features", "pm list features", timeout=25)
         features = {
             line.strip()[len("feature:"):]
@@ -450,27 +494,30 @@ class HardwareChecker:
         if not cameras and "android.hardware.camera" in features:
             cameras = 1
         add(
-            "Kamera & Audio",
-            "Kameras",
-            f"{cameras} erkannt" if cameras else "keine erkannt",
+            tr("Kamera & Audio"),
+            tr("Kameras"),
+            tr("{n} erkannt", n=cameras) if cameras else tr("keine erkannt"),
             "ok" if cameras else "warn",
-            "Blitz: " + ("ja" if "android.hardware.camera.flash" in features else "nicht gemeldet"),
+            tr(
+                "Blitz: {value}",
+                value=tr("ja") if "android.hardware.camera.flash" in features else tr("nicht gemeldet"),
+            ),
         )
         add(
-            "Kamera & Audio",
-            "Mikrofon",
-            "Feature vorhanden" if "android.hardware.microphone" in features else "nicht gemeldet",
+            tr("Kamera & Audio"),
+            tr("Mikrofon"),
+            tr("Feature vorhanden") if "android.hardware.microphone" in features else tr("nicht gemeldet"),
             "ok" if "android.hardware.microphone" in features else "info",
         )
         add(
-            "Kamera & Audio",
-            "Audioausgabe",
-            "Feature vorhanden" if "android.hardware.audio.output" in features else "nicht gemeldet",
+            tr("Kamera & Audio"),
+            tr("Audioausgabe"),
+            tr("Feature vorhanden") if "android.hardware.audio.output" in features else tr("nicht gemeldet"),
             "ok" if "android.hardware.audio.output" in features else "info",
         )
 
         # --------------------------------------------------------------- Netzwerk
-        self._p("Netzwerk …")
+        self._p(tr("Netzwerk …"))
         wifi_setting = self._sh("wifi_setting", "settings get global wifi_on", timeout=10).strip()
         airplane = self._sh("airplane", "settings get global airplane_mode_on", timeout=10).strip()
         bluetooth = self._sh("bluetooth", "settings get global bluetooth_on", timeout=10).strip()
@@ -480,45 +527,45 @@ class HardwareChecker:
         if wifi_setting == "1" and not ip_address:
             wifi_status = "warn"
         add(
-            "Netzwerk",
-            "WLAN",
-            "an" if wifi_setting == "1" else ("aus" if wifi_setting == "0" else "unbekannt"),
+            tr("Netzwerk"),
+            tr("WLAN"),
+            tr("an") if wifi_setting == "1" else (tr("aus") if wifi_setting == "0" else tr("unbekannt")),
             wifi_status,
-            f"IPv4: {ip_address or 'keine'}",
+            tr("IPv4: {ip}", ip=ip_address or tr("keine")),
         )
         network_type = props.get("gsm.network.type", "")
         operator = props.get("gsm.operator.alpha", "")
         if network_type or operator:
             add(
-                "Netzwerk",
-                "Mobilfunk",
-                f"{operator or 'Netz'} · {network_type or 'unbekannt'}",
+                tr("Netzwerk"),
+                tr("Mobilfunk"),
+                tr("{operator} · {type}", operator=operator or tr("Netz"), type=network_type or tr("unbekannt")),
                 "info",
             )
         add(
-            "Netzwerk",
-            "Flugmodus",
-            "an" if airplane == "1" else ("aus" if airplane == "0" else "unbekannt"),
+            tr("Netzwerk"),
+            tr("Flugmodus"),
+            tr("an") if airplane == "1" else (tr("aus") if airplane == "0" else tr("unbekannt")),
             "warn" if airplane == "1" else "info",
         )
         add(
-            "Netzwerk",
-            "Bluetooth",
-            "an" if bluetooth == "1" else ("aus" if bluetooth == "0" else "unbekannt"),
+            tr("Netzwerk"),
+            tr("Bluetooth"),
+            tr("an") if bluetooth == "1" else (tr("aus") if bluetooth == "0" else tr("unbekannt")),
             "info",
         )
         usb_state = self._sh("usb", "getprop sys.usb.state", timeout=10)
-        add("Netzwerk", "USB-Modus", usb_state or "unbekannt", "info")
+        add(tr("Netzwerk"), tr("USB-Modus"), usb_state or tr("unbekannt"), "info")
 
         # ---------------------------------------------------- System/Sicherheit
-        self._p("System und Sicherheit …")
+        self._p(tr("System und Sicherheit …"))
         patch_status = "info"
         patch_detail = ""
         if security_patch and re.match(r"\d{4}-\d{2}-\d{2}", security_patch):
             try:
                 patch_date = datetime.strptime(security_patch[:10], "%Y-%m-%d").replace(tzinfo=timezone.utc)
                 age_days = (datetime.now(timezone.utc) - patch_date).days
-                patch_detail = f"Alter: {age_days} Tage"
+                patch_detail = tr("Alter: {n} Tage", n=age_days)
                 if age_days > 730:
                     patch_status = "warn"
                 elif age_days <= 365:
@@ -526,17 +573,17 @@ class HardwareChecker:
             except ValueError:
                 pass
         add(
-            "System & Sicherheit",
-            "Sicherheitspatch",
-            security_patch or "unbekannt",
+            tr("System & Sicherheit"),
+            tr("Sicherheitspatch"),
+            security_patch or tr("unbekannt"),
             patch_status,
             patch_detail,
         )
         selinux = self._sh("selinux", "getenforce", timeout=10)
         add(
-            "System & Sicherheit",
-            "SELinux",
-            selinux or "unbekannt",
+            tr("System & Sicherheit"),
+            tr("SELinux"),
+            selinux or tr("unbekannt"),
             "warn" if selinux.lower() == "permissive" else ("ok" if selinux else "info"),
         )
         verified = props.get("ro.boot.verifiedbootstate", "")
@@ -544,9 +591,9 @@ class HardwareChecker:
         if verified or flash_locked:
             locked = flash_locked == "1" or verified == "green"
             add(
-                "System & Sicherheit",
-                "Bootloader",
-                "gesperrt" if locked else "entsperrt",
+                tr("System & Sicherheit"),
+                tr("Bootloader"),
+                tr("gesperrt") if locked else tr("entsperrt"),
                 "ok" if locked else "warn",
                 f"verifiedbootstate={verified or '?'}, flash.locked={flash_locked or '?'}",
             )
@@ -560,25 +607,25 @@ class HardwareChecker:
             "ro.build.tags", ""
         )
         add(
-            "System & Sicherheit",
-            "Root",
-            "vorhanden" if root_found else "nicht erkannt",
+            tr("System & Sicherheit"),
+            tr("Root"),
+            tr("vorhanden") if root_found else tr("nicht erkannt"),
             "warn" if root_found else "ok",
-            "Root ermöglicht tiefergehende Rettung, reduziert aber die Sicherheit.",
+            tr("Root ermöglicht tiefergehende Rettung, reduziert aber die Sicherheit."),
         )
         crypto = props.get("ro.crypto.state", "")
         if crypto:
             add(
-                "System & Sicherheit",
-                "Verschlüsselung",
-                "aktiv" if crypto == "encrypted" else crypto,
+                tr("System & Sicherheit"),
+                tr("Verschlüsselung"),
+                tr("aktiv") if crypto == "encrypted" else crypto,
                 "ok" if crypto == "encrypted" else "info",
             )
         dev_options = self._sh("dev_options", "settings get global development_settings_enabled", timeout=10)
         add(
-            "System & Sicherheit",
-            "Entwickleroptionen",
-            "an" if dev_options.strip() == "1" else ("aus" if dev_options.strip() == "0" else "unbekannt"),
+            tr("System & Sicherheit"),
+            tr("Entwickleroptionen"),
+            tr("an") if dev_options.strip() == "1" else (tr("aus") if dev_options.strip() == "0" else tr("unbekannt")),
             "info",
         )
         lock_raw = self._sh(
@@ -592,15 +639,15 @@ class HardwareChecker:
         elif re.search(r"=false", lock_raw):
             lock_state = "entsperrt"
         add(
-            "System & Sicherheit",
-            "Sperrbildschirm",
-            lock_state,
+            tr("System & Sicherheit"),
+            tr("Sperrbildschirm"),
+            tr(lock_state),
             "warn" if lock_state == "gesperrt" else "info",
-            "Bei gesperrtem Gerät sind manche Datenquellen ggf. nicht erreichbar.",
+            tr("Bei gesperrtem Gerät sind manche Datenquellen ggf. nicht erreichbar."),
         )
 
         # --------------------------------------------------------------- Thermik
-        self._p("Thermik …")
+        self._p(tr("Thermik …"))
         thermal_raw = self._sh(
             "thermal",
             "dumpsys thermalservice | grep -E \"Thermal Status|mValue=\" | head -80",
@@ -624,17 +671,17 @@ class HardwareChecker:
             elif int(thermal_status_code) >= 2:
                 thermal_status = "warn"
             add(
-                "Thermik",
-                "Thermal-Status",
-                thermal_labels.get(int(thermal_status_code), str(thermal_status_code)),
+                tr("Thermik"),
+                tr("Thermal-Status"),
+                tr(thermal_labels.get(int(thermal_status_code), str(thermal_status_code))),
                 thermal_status,
             )
         if thermal.get("max_temp") is not None:
             max_temp = float(thermal["max_temp"])
             temp_status = "ok" if max_temp < 60 else ("warn" if max_temp < 75 else "fail")
-            add("Thermik", "Max. Temperatur", f"{max_temp:.1f} °C", temp_status)
+            add(tr("Thermik"), tr("Max. Temperatur"), f"{max_temp:.1f} °C", temp_status)
         if thermal_status_code is None and thermal.get("max_temp") is None:
-            add("Thermik", "Thermaldienst", "nicht verfügbar", "info")
+            add(tr("Thermik"), tr("Thermaldienst"), tr("nicht verfügbar"), "info")
 
         report = HardwareReport(
             generated=iso_now(),
@@ -657,7 +704,7 @@ class HardwareChecker:
                 "soc": soc_text,
             },
         )
-        self._p("Fertig.")
+        self._p(tr("Fertig."))
         return report
 
     @staticmethod
@@ -709,7 +756,11 @@ def quick_info(adb: Adb, serial: str, props: dict[str, str] | None = None) -> di
     ram_available = mem.get("MemAvailable", mem.get("MemFree", 0))
     storage_text = ""
     if storage:
-        storage_text = f"{storage.get('use_percent')} % belegt · {human_size(int(storage.get('available_kb', 0)) * 1024)} frei"
+        storage_text = tr(
+            "{percent} % belegt · {free} frei",
+            percent=storage.get("use_percent"),
+            free=human_size(int(storage.get("available_kb", 0)) * 1024),
+        )
 
     return {
         "model": " ".join(
@@ -720,7 +771,7 @@ def quick_info(adb: Adb, serial: str, props: dict[str, str] | None = None) -> di
             )
             if part
         )
-        or "Android-Gerät",
+        or tr("Android-Gerät"),
         "device": props.get("ro.product.device", ""),
         "android": f"{props.get('ro.build.version.release', '?')} (API {props.get('ro.build.version.sdk', '?')})",
         "build": props.get("ro.build.display.id", ""),
@@ -733,7 +784,15 @@ def quick_info(adb: Adb, serial: str, props: dict[str, str] | None = None) -> di
         "resolution": wm.get("physical") or "",
         "density": str(wm.get("density_physical") or ""),
         "uptime": human_duration(uptime) if uptime else "",
-        "ram": f"{human_size(ram_available * 1024)} frei von {human_size(ram_total * 1024)}" if ram_total else "",
+        "ram": (
+            tr(
+                "{available} frei von {total}",
+                available=human_size(ram_available * 1024),
+                total=human_size(ram_total * 1024),
+            )
+            if ram_total
+            else ""
+        ),
         "bootloader": props.get("ro.bootloader", ""),
         "security_patch": props.get("ro.build.version.security_patch", ""),
         "updated": datetime.now().strftime("%H:%M:%S"),

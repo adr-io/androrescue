@@ -16,6 +16,7 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 
 from .adb import Adb, AdbError, DeviceError, OperationCancelled
+from .i18n import tr, tr_plural
 from .info import HardwareReport
 from .parsers import (
     call_type_label,
@@ -29,7 +30,6 @@ from .util import (
     human_size,
     iso_now,
     now_stamp,
-    plural,
     safe_component,
     safe_relpath,
     sh_quote,
@@ -222,7 +222,7 @@ class RescueRunner:
         self._error_file = None
         self._last_progress = 0.0
         self._manifest_counter = 0
-        self.model = "Android-Gerät"
+        self.model = tr("Android-Gerät")
 
     # ------------------------------------------------------------------ Ausgabe
     def _log(self, message: str, level: str = "info") -> None:
@@ -253,7 +253,7 @@ class RescueRunner:
                 self._error_file.flush()
             except OSError:
                 pass
-        self._log(f"Fehler: {remote} – {message}", "error")
+        self._log(tr("Fehler: {remote} – {message}", remote=remote, message=message), "error")
 
     def _emit(self, phase: str, category: str = "", current: str = "", force: bool = False) -> None:
         now = time.monotonic()
@@ -279,12 +279,12 @@ class RescueRunner:
     # --------------------------------------------------------------------- Lauf
     def run(self) -> RescueResult:
         self.result.started = iso_now()
-        self._log("Starte Datenrettung …")
+        self._log(tr("Starte Datenrettung …"))
         self.adb.ensure_ready(self.serial)
         props = self.adb.props(self.serial)
         manufacturer = props.get("ro.product.manufacturer", "").strip()
         model = props.get("ro.product.model", "").strip()
-        self.model = " ".join(part for part in (manufacturer, model) if part) or "Android-Gerät"
+        self.model = " ".join(part for part in (manufacturer, model) if part) or tr("Android-Gerät")
 
         base = Path(self.options.dest).expanduser()
         base.mkdir(parents=True, exist_ok=True)
@@ -340,18 +340,26 @@ class RescueRunner:
         free = free_space(dest)
         if free and free < 100 * 1024 * 1024:
             raise DeviceError(
-                f"Zu wenig freier Speicher am Zielort ({human_size(free)}). Bitte anderes Laufwerk wählen."
+                tr(
+                    "Zu wenig freier Speicher am Zielort ({size}). Bitte anderes Laufwerk wählen.",
+                    size=human_size(free),
+                )
             )
         if free and free < 1024**3:
-            self._log(f"Warnung: Nur {human_size(free)} frei. Große Sicherungen können fehlschlagen.", "warn")
-        self._log(f"Zielordner: {dest}")
-        self._log(f"Gerät: {self.model} ({self.serial})")
+            self._log(
+                tr("Warnung: Nur {size} frei. Große Sicherungen können fehlschlagen.", size=human_size(free)),
+                "warn",
+            )
+        self._log(tr("Zielordner: {dest}", dest=dest))
+        self._log(tr("Gerät: {model} ({serial})", model=self.model, serial=self.serial))
 
         try:
             self._export_data(dest)
             jobs = self._build_jobs()
             if not jobs:
-                self._log("Keine passenden Datenordner gefunden – es werden nur Exporte erstellt.", "warn")
+                self._log(
+                    tr("Keine passenden Datenordner gefunden – es werden nur Exporte erstellt."), "warn"
+                )
             for job in jobs:
                 if self.cancelled or self.stop_event.is_set():
                     break
@@ -359,23 +367,27 @@ class RescueRunner:
             if self.stop_event.is_set():
                 self.cancelled = True
                 self.result.stopped = True
-                self._log("Vorgang abgebrochen – bereits gesicherte Dateien bleiben erhalten.", "warn")
+                self._log(tr("Vorgang abgebrochen – bereits gesicherte Dateien bleiben erhalten."), "warn")
             self._write_reports(dest)
         except OperationCancelled:
             self.cancelled = True
             self.result.stopped = True
-            self._log("Vorgang abgebrochen.", "warn")
+            self._log(tr("Vorgang abgebrochen."), "warn")
             self._write_reports(dest)
         except Exception as exc:  # noqa: BLE001 - Abschlussbericht soll trotzdem entstehen
-            self._log(f"Unerwarteter Fehler: {exc}", "error")
+            self._log(tr("Unerwarteter Fehler: {exc}", exc=exc), "error")
             self._write_reports(dest)
             raise
         else:
             self._log(
-                f"Fertig: {self.result.files} {plural(self.result.files, 'Datei', 'Dateien')}, "
-                f"{human_size(self.result.bytes)}"
-                + (f", {self.result.skipped} übersprungen" if self.result.skipped else "")
-                + (f", {len(self.result.errors)} Fehler" if self.result.errors else ""),
+                tr(
+                    "Fertig: {n} {unit}, {size}",
+                    n=self.result.files,
+                    unit=tr_plural(self.result.files, "Datei", "Dateien"),
+                    size=human_size(self.result.bytes),
+                )
+                + (tr(", {n} übersprungen", n=self.result.skipped) if self.result.skipped else "")
+                + (tr(", {n} Fehler", n=len(self.result.errors)) if self.result.errors else ""),
                 "ok",
             )
         finally:
@@ -414,7 +426,7 @@ class RescueRunner:
         return path
 
     def _export_sms(self, dest: Path) -> None:
-        self._log("Exportiere SMS/MMS-Nachrichten …")
+        self._log(tr("Exportiere SMS/MMS-Nachrichten …"))
         self._emit("export", "SMS", force=True)
         try:
             raw = self._query(
@@ -426,7 +438,7 @@ class RescueRunner:
             self._error("content://sms", str(exc), "SMS")
             return
         if "error" in raw.lower() and "row:" not in raw.lower():
-            self._error("content://sms", raw.strip()[:300] or "Provider nicht lesbar", "SMS")
+            self._error("content://sms", raw.strip()[:300] or tr("Provider nicht lesbar"), "SMS")
             return
         rows_raw = parse_content_rows(raw, ["_id", "address", "date", "type", "read", "body"])
         rows = [
@@ -435,21 +447,21 @@ class RescueRunner:
                 row.get("address", ""),
                 datetime_from_ms(row.get("date")),
                 sms_type_label(row.get("type")),
-                "ja" if row.get("read", "") in {"1", "true"} else "nein",
+                tr("ja") if row.get("read", "") in {"1", "true"} else tr("nein"),
                 row.get("body", ""),
             ]
             for row in rows_raw
         ]
         path = self._write_csv(
             dest / "exports" / "sms.csv",
-            ["ID", "Nummer", "Datum", "Richtung", "Gelesen", "Text"],
+            [tr("ID"), tr("Nummer"), tr("Datum"), tr("Richtung"), tr("Gelesen"), tr("Text")],
             rows,
         )
         self.result.exports["sms"] = str(path)
-        self._log(f"{len(rows)} SMS/MMS exportiert.", "ok")
+        self._log(tr("{n} SMS/MMS exportiert.", n=len(rows)), "ok")
 
     def _export_contacts(self, dest: Path) -> None:
-        self._log("Exportiere Kontakte …")
+        self._log(tr("Exportiere Kontakte …"))
         self._emit("export", "Kontakte", force=True)
         try:
             raw = self._query(
@@ -463,7 +475,14 @@ class RescueRunner:
             self._error("content://com.android.contacts", raw.strip()[:300], "Kontakte")
             return
         parsed = parse_content_rows(raw, ["display_name", "data1", "data2"])
-        phone_types = {"1": "Privat", "2": "Mobil", "3": "Arbeit", "4": "Fax", "5": "Fax Arbeit", "6": "Pager"}
+        phone_types = {
+            "1": tr("Privat"),
+            "2": tr("Mobil"),
+            "3": tr("Arbeit"),
+            "4": tr("Fax"),
+            "5": tr("Fax Arbeit"),
+            "6": tr("Pager"),
+        }
         seen: set[tuple[str, str]] = set()
         rows: list[list[str]] = []
         for row in parsed:
@@ -478,14 +497,14 @@ class RescueRunner:
             rows.append([name, number, phone_types.get(row.get("data2", ""), row.get("data2", ""))])
         path = self._write_csv(
             dest / "exports" / "kontakte.csv",
-            ["Name", "Nummer", "Typ"],
+            [tr("Name"), tr("Nummer"), tr("Typ")],
             rows,
         )
         self.result.exports["contacts"] = str(path)
-        self._log(f"{len(rows)} Kontaktnummern exportiert.", "ok")
+        self._log(tr("{n} Kontaktnummern exportiert.", n=len(rows)), "ok")
 
     def _export_calllog(self, dest: Path) -> None:
-        self._log("Exportiere Anrufliste …")
+        self._log(tr("Exportiere Anrufliste …"))
         self._emit("export", "Anrufliste", force=True)
         try:
             raw = self._query(
@@ -513,14 +532,14 @@ class RescueRunner:
         ]
         path = self._write_csv(
             dest / "exports" / "anrufliste.csv",
-            ["ID", "Nummer", "Datum", "Dauer (s)", "Typ", "Name"],
+            [tr("ID"), tr("Nummer"), tr("Datum"), tr("Dauer (s)"), tr("Typ"), tr("Name")],
             rows,
         )
         self.result.exports["calllog"] = str(path)
-        self._log(f"{len(rows)} Anrufe exportiert.", "ok")
+        self._log(tr("{n} Anrufe exportiert.", n=len(rows)), "ok")
 
     def _export_apks(self, dest: Path) -> None:
-        self._log("Lese installierte Apps …")
+        self._log(tr("Lese installierte Apps …"))
         self._emit("export", "Apps", force=True)
         try:
             raw = self.adb.shell_output(
@@ -533,18 +552,18 @@ class RescueRunner:
             return
         packages = parse_packages_with_paths(raw)
         if not packages:
-            self._log("Keine Drittanbieter-Apps gefunden oder Liste nicht lesbar.", "warn")
+            self._log(tr("Keine Drittanbieter-Apps gefunden oder Liste nicht lesbar."), "warn")
             return
         path = self._write_csv(
             dest / "exports" / "apps.csv",
-            ["Paket", "APK-Pfad"],
+            [tr("Paket"), tr("APK-Pfad")],
             [[package, apk_path] for package, apk_path in sorted(packages)],
         )
         self.result.exports["apps"] = str(path)
-        self._log(f"{len(packages)} Apps gefunden.", "ok")
+        self._log(tr("{n} Apps gefunden.", n=len(packages)), "ok")
         if not self.options.include_apks:
             return
-        self._log("Sichere APK-Dateien (kann bei neueren Android-Versionen eingeschränkt sein) …")
+        self._log(tr("Sichere APK-Dateien (kann bei neueren Android-Versionen eingeschränkt sein) …"))
         pulled = 0
         failed = 0
         for package, apk_path in sorted(packages):
@@ -567,7 +586,14 @@ class RescueRunner:
             except (AdbError, OSError) as exc:
                 failed += 1
                 self._error(apk_path, str(exc), "APK")
-        self._log(f"APK-Sicherung: {pulled} gesichert, {failed} nicht lesbar.", "ok" if failed == 0 else "warn")
+        self._log(
+            tr(
+                "APK-Sicherung: {pulled} gesichert, {failed} nicht lesbar.",
+                pulled=pulled,
+                failed=failed,
+            ),
+            "ok" if failed == 0 else "warn",
+        )
 
     # ------------------------------------------------------------------ Kategorien
     def _build_jobs(self) -> list[dict]:
@@ -580,7 +606,7 @@ class RescueRunner:
                     entries.append(
                         {
                             "category": key,
-                            "label": f"SD-Karte ({root})",
+                            "label": tr("SD-Karte ({root})", root=root),
                             "root": root,
                             "paths": ["."],
                             "prefix": f"extsd/{safe_component(Path(root).name)}",
@@ -589,7 +615,7 @@ class RescueRunner:
                 continue
             existing = [path for path in category.paths if self._exists(path)]
             if not existing:
-                self._log(f"{category.label}: keine Daten gefunden.", "info")
+                self._log(tr("{label}: keine Daten gefunden.", label=tr(category.label)), "info")
                 continue
             for path in existing:
                 entries.append(
@@ -615,7 +641,13 @@ class RescueRunner:
             if entry["root"] == "/sdcard":
                 entry["paths"] = [path for path in entry["paths"] if path in keep]
                 if not entry["paths"]:
-                    self._log(f"{entry['label']}: bereits durch einen übergeordneten Ordner abgedeckt.", "info")
+                    self._log(
+                        tr(
+                            "{label}: bereits durch einen übergeordneten Ordner abgedeckt.",
+                            label=tr(entry["label"]),
+                        ),
+                        "info",
+                    )
                     continue
             key = entry["category"]
             if key not in self.result.categories:
@@ -651,7 +683,7 @@ class RescueRunner:
     def _process_job(self, job: dict) -> None:
         label = job["label"]
         category = job["category"]
-        self._log(f"Sichere {label} …")
+        self._log(tr("Sichere {label} …", label=tr(label)))
         self._emit("scan", category, label, force=True)
         paths = job["paths"]
         prefix = job["prefix"]
@@ -662,10 +694,12 @@ class RescueRunner:
         except OperationCancelled:
             raise
         except Exception as exc:  # noqa: BLE001
-            self._log(f"Tar-Übertragung für {label} fehlgeschlagen: {exc}", "warn")
+            self._log(
+                tr("Tar-Übertragung für {label} fehlgeschlagen: {exc}", label=tr(label), exc=exc), "warn"
+            )
             ok = False
         if not ok and self.options.fallback and not self.cancelled:
-            self._log(f"Wechsle für {label} auf Einzeldatei-Modus …", "warn")
+            self._log(tr("Wechsle für {label} auf Einzeldatei-Modus …", label=tr(label)), "warn")
             try:
                 self._fallback_files(root, paths, prefix, category)
             except OperationCancelled:
@@ -717,7 +751,7 @@ class RescueRunner:
             else:
                 relative_paths.append(path.lstrip("/"))
         command = f"cd {sh_quote(root)} && tar -cf - " + " ".join(sh_quote(p) for p in relative_paths)
-        self._log(f"Befehl: {command}")
+        self._log(tr("Befehl: {command}", command=command))
         proc = self.adb.popen(["-s", self.serial, "exec-out", command])
         stderr_chunks: list[bytes] = []
 
@@ -741,7 +775,7 @@ class RescueRunner:
                     if self.stop_event.is_set():
                         self.cancelled = True
                         proc.kill()
-                        raise OperationCancelled("Vorgang abgebrochen.")
+                        raise OperationCancelled(tr("Vorgang abgebrochen."))
                     if not member.isfile():
                         continue
                     try:
@@ -757,7 +791,7 @@ class RescueRunner:
                         self._emit("transfer", category, member.name)
         except (tarfile.TarError, EOFError, OSError) as exc:
             tar_error = exc
-            self._log(f"Tar-Stream beendet: {exc}", "warn")
+            self._log(tr("Tar-Stream beendet: {exc}", exc=exc), "warn")
         finally:
             try:
                 if proc.stdout:
@@ -784,7 +818,14 @@ class RescueRunner:
             for line in stderr_text.splitlines()[:20]:
                 self._log(f"tar: {line}", "warn")
         transferred = self.result.files - files_before
-        self._log(f"{category}: {transferred} Dateien über Tar übertragen.")
+        self._log(
+            tr(
+                "{category}: {n} {unit} über Tar übertragen.",
+                category=category,
+                n=transferred,
+                unit=tr_plural(transferred, "Datei", "Dateien"),
+            )
+        )
         if tar_error is not None:
             return False
         return transferred > 0 or (returncode == 0 and not stderr_text)
@@ -805,7 +846,7 @@ class RescueRunner:
         try:
             relative = safe_relpath(name)
         except ValueError:
-            self._error(member.name, "Unsicherer Dateiname übersprungen", category)
+            self._error(member.name, tr("Unsicherer Dateiname übersprungen"), category)
             return
         target = Path(self.result.dest) / "files" / prefix / relative
         if self.options.skip_existing and target.exists():
@@ -838,7 +879,9 @@ class RescueRunner:
                     if written % (8 * 1024 * 1024) < 1024 * 1024:
                         self._emit("transfer", category, member.name)
             if written != member.size:
-                raise IOError(f"Größe unvollständig ({written} von {member.size} Bytes)")
+                raise IOError(
+                    tr("Größe unvollständig ({written} von {total} Bytes)", written=written, total=member.size)
+                )
             os.replace(temp, target)
             try:
                 if member.mtime:
@@ -864,14 +907,20 @@ class RescueRunner:
         try:
             raw = self.adb.exec_out(self.serial, command, timeout=300)
         except AdbError as exc:
-            self._log(f"Dateiliste nicht lesbar: {exc}", "warn")
+            self._log(tr("Dateiliste nicht lesbar: {exc}", exc=exc), "warn")
             return
         entries = [item for item in raw.split(b"\0") if item]
-        self._log(f"{len(entries)} Dateien gefunden (Einzeldatei-Modus).")
+        self._log(
+            tr(
+                "{n} {unit} gefunden (Einzeldatei-Modus).",
+                n=len(entries),
+                unit=tr_plural(len(entries), "Datei", "Dateien"),
+            )
+        )
         for index, item in enumerate(entries, start=1):
             if self.cancelled or self.stop_event.is_set():
                 self.cancelled = True
-                raise OperationCancelled("Vorgang abgebrochen.")
+                raise OperationCancelled(tr("Vorgang abgebrochen."))
             remote = item.decode("utf-8", "replace")
             if not remote:
                 continue
@@ -932,4 +981,4 @@ class RescueRunner:
             write_text(hardware_json_path, json.dumps(hardware_json(self.options.hardware_report), indent=2, ensure_ascii=False))
             self.result.reports["hardware_html"] = str(hardware_html)
             self.result.reports["hardware_json"] = str(hardware_json_path)
-        self._log(f"Bericht geschrieben: {html_path}", "ok")
+        self._log(tr("Bericht geschrieben: {path}", path=html_path), "ok")

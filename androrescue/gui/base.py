@@ -12,6 +12,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from ..adb import Adb, AdbError, AdbNotFound, state_hint
+from ..i18n import DEFAULT_LANG, LANG_LABELS, get_language, set_language, tr, tr_text
 from ..info import HardwareReport, quick_info
 from ..rescue import DEFAULT_CATEGORIES, RescueResult
 from ..setup_adb import download_platform_tools
@@ -59,6 +60,7 @@ def load_settings() -> dict:
         "apk_list": True,
         "include_apks": False,
         "adb_path": "",
+        "lang": "",
     }
     try:
         if SETTINGS_FILE.is_file():
@@ -75,13 +77,14 @@ class AppBase(tk.Tk):
 
     def __init__(self, adb_path: str | None = None, device: str | None = None):
         super().__init__()
-        self.title(f"{APP_NAME} {APP_VERSION} – {APP_TAGLINE}")
+        self.settings = load_settings()
+        set_language(self.settings.get("lang") or DEFAULT_LANG)
+        self.title(f"{APP_NAME} {APP_VERSION} – {tr(APP_TAGLINE)}")
         self.geometry("1200x880")
         self.minsize(1000, 700)
         self.configure(bg=BG)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
-        self.settings = load_settings()
         self.adb: Adb | None = None
         self.adb_error = ""
         self.adb_version = ""
@@ -151,7 +154,7 @@ class AppBase(tk.Tk):
         tk.Label(brand, text="Rescue", bg=BG, fg=ACCENT, font=(self.family, 23, "bold")).pack(side="left")
         tk.Label(
             brand,
-            text="  Android-Datenrettung & Hardware-Check",
+            text="  " + tr(APP_TAGLINE),
             bg=BG,
             fg=MUTED,
             font=(self.family, 10),
@@ -159,20 +162,20 @@ class AppBase(tk.Tk):
 
         right = ttk.Frame(header)
         right.pack(side="right")
-        self.adb_label = ttk.Label(right, text="ADB …", style="Muted.TLabel")
+        self.adb_label = ttk.Label(right, text=tr("ADB …"), style="Muted.TLabel")
         self.adb_label.pack(side="left", padx=(0, 10))
-        ttk.Button(right, text="ADB einrichten", command=self._adb_setup).pack(side="left", padx=3)
-        ttk.Button(right, text="Hilfe", command=self._show_help).pack(side="left", padx=3)
+        ttk.Button(right, text=tr("ADB einrichten"), command=self._adb_setup).pack(side="left", padx=3)
+        ttk.Button(right, text=tr("Hilfe"), command=self._show_help).pack(side="left", padx=3)
 
     def _build_devicebar(self) -> None:
         bar = ttk.Frame(self, style="Card.TFrame", padding=(12, 9))
         bar.pack(fill="x", padx=20, pady=(0, 8))
-        ttk.Label(bar, text="Gerät", style="Card.TLabel").pack(side="left", padx=(4, 8))
+        ttk.Label(bar, text=tr("Gerät"), style="Card.TLabel").pack(side="left", padx=(4, 8))
         self.device_var = tk.StringVar()
         self.device_combo = ttk.Combobox(bar, textvariable=self.device_var, state="readonly", width=62)
         self.device_combo.pack(side="left", fill="x", expand=True)
         self.device_combo.bind("<<ComboboxSelected>>", self._on_device_selected)
-        ttk.Button(bar, text="Aktualisieren", command=self.refresh_devices).pack(side="left", padx=(8, 4))
+        ttk.Button(bar, text=tr("Aktualisieren"), command=self.refresh_devices).pack(side="left", padx=(8, 4))
         self.state_badge = tk.Label(
             bar,
             text="…",
@@ -187,19 +190,32 @@ class AppBase(tk.Tk):
     def _build_statusbar(self) -> None:
         bar = ttk.Frame(self, padding=(20, 6))
         bar.pack(side="bottom", fill="x")
-        self.status_var = tk.StringVar(value="Bereit.")
+        self.status_var = tk.StringVar(value=tr("Bereit."))
         ttk.Label(bar, textvariable=self.status_var, style="Muted.TLabel").pack(side="left")
+
+        # Sprachumschalter (unten in der Statusleiste)
+        self.lang_var = tk.StringVar(value=LANG_LABELS[get_language()])
+        lang_combo = ttk.Combobox(
+            bar,
+            textvariable=self.lang_var,
+            values=[LANG_LABELS[code] for code in ("de", "en")],
+            state="readonly",
+            width=9,
+        )
+        lang_combo.pack(side="left", padx=(14, 0))
+        lang_combo.bind("<<ComboboxSelected>>", self._on_language_selected)
+
         ttk.Label(bar, text=f"v{APP_VERSION}", style="Muted.TLabel").pack(side="right", padx=(8, 0))
-        ttk.Button(bar, text="Hilfe", command=self._show_help).pack(side="right", padx=2)
-        ttk.Button(bar, text="Protokoll speichern", command=self._save_log).pack(side="right", padx=2)
-        ttk.Button(bar, text="Leeren", command=self._clear_log).pack(side="right", padx=2)
+        ttk.Button(bar, text=tr("Hilfe"), command=self._show_help).pack(side="right", padx=2)
+        ttk.Button(bar, text=tr("Protokoll speichern"), command=self._save_log).pack(side="right", padx=2)
+        ttk.Button(bar, text=tr("Leeren"), command=self._clear_log).pack(side="right", padx=2)
 
     def _build_log(self) -> None:
         frame = ttk.Frame(self, padding=(20, 0, 20, 4))
         frame.pack(side="bottom", fill="x")
         head = ttk.Frame(frame)
         head.pack(fill="x")
-        ttk.Label(head, text="Protokoll", style="Muted.TLabel").pack(side="left")
+        ttk.Label(head, text=tr("Protokoll"), style="Muted.TLabel").pack(side="left")
         self.log_text = tk.Text(
             frame,
             height=4,
@@ -234,11 +250,11 @@ class AppBase(tk.Tk):
         self.tab_check = ttk.Frame(self.notebook, padding=14)
         self.tab_tools = ttk.Frame(self.notebook, padding=14)
         self.tab_reports = ttk.Frame(self.notebook, padding=14)
-        self.notebook.add(self.tab_overview, text="Übersicht")
-        self.notebook.add(self.tab_rescue, text="Datenrettung")
-        self.notebook.add(self.tab_check, text="Hardware-Check")
-        self.notebook.add(self.tab_tools, text="Werkzeuge")
-        self.notebook.add(self.tab_reports, text="Berichte")
+        self.notebook.add(self.tab_overview, text=tr("Übersicht"))
+        self.notebook.add(self.tab_rescue, text=tr("Datenrettung"))
+        self.notebook.add(self.tab_check, text=tr("Hardware-Check"))
+        self.notebook.add(self.tab_tools, text=tr("Werkzeuge"))
+        self.notebook.add(self.tab_reports, text=tr("Berichte"))
         self._build_overview_tab()
         self._build_rescue_tab()
         self._build_check_tab()
@@ -255,9 +271,9 @@ class AppBase(tk.Tk):
             return
         if self.adb:
             suffix = f" · {self.adb_version}" if self.adb_version else ""
-            self.adb_label.configure(text=f"ADB bereit{suffix}", foreground=ACCENT)
+            self.adb_label.configure(text=tr("ADB bereit") + suffix, foreground=ACCENT)
         else:
-            self.adb_label.configure(text="ADB fehlt", foreground=RED)
+            self.adb_label.configure(text=tr("ADB fehlt"), foreground=RED)
 
     def _load_adb_version(self) -> None:
         if not self.adb:
@@ -283,7 +299,7 @@ class AppBase(tk.Tk):
 
     def _adb_setup(self) -> None:
         dialog = tk.Toplevel(self)
-        dialog.title("ADB einrichten")
+        dialog.title(tr("ADB einrichten"))
         dialog.configure(bg=BG)
         dialog.transient(self)
         dialog.grab_set()
@@ -293,22 +309,26 @@ class AppBase(tk.Tk):
         ttk.Label(frame, text="Android Debug Bridge (adb)", style="Title.TLabel").pack(anchor="w")
         ttk.Label(
             frame,
-            text="AndroRescue benötigt die Android Platform-Tools. Sie werden von Google "
-            "bereitgestellt und nicht mit dieser App ausgeliefert.",
+            text=tr(
+                "AndroRescue benötigt die Android Platform-Tools. Sie werden von Google "
+                "bereitgestellt und nicht mit dieser App ausgeliefert."
+            ),
             style="Muted.TLabel",
             wraplength=560,
             justify="left",
         ).pack(anchor="w", pady=(6, 14))
 
         if self.adb:
-            ttk.Label(frame, text="Gefunden:", style="CardTitle.TLabel").pack(anchor="w")
+            ttk.Label(frame, text=tr("Gefunden:"), style="CardTitle.TLabel").pack(anchor="w")
             ttk.Label(frame, text=self.adb.path, style="Muted.TLabel", wraplength=560).pack(anchor="w", pady=(2, 12))
         else:
-            ttk.Label(frame, text="adb wurde nicht gefunden.", foreground=AMBER).pack(anchor="w")
+            ttk.Label(frame, text=tr("adb wurde nicht gefunden."), foreground=AMBER).pack(anchor="w")
             ttk.Label(
                 frame,
-                text="Du kannst die offiziellen Platform-Tools jetzt herunterladen oder eine "
-                "vorhandene adb-Datei auswählen.",
+                text=tr(
+                    "Du kannst die offiziellen Platform-Tools jetzt herunterladen oder eine "
+                    "vorhandene adb-Datei auswählen."
+                ),
                 style="Muted.TLabel",
                 wraplength=560,
                 justify="left",
@@ -321,19 +341,19 @@ class AppBase(tk.Tk):
         buttons.pack(fill="x", pady=(4, 0))
         download_btn = ttk.Button(
             buttons,
-            text="Platform-Tools herunterladen",
+            text=tr("Platform-Tools herunterladen"),
             style="Accent.TButton",
             command=lambda: self._download_adb(dialog, progress),
         )
         download_btn.pack(side="left")
-        ttk.Button(buttons, text="adb-Datei auswählen …", command=lambda: self._choose_adb_file(dialog)).pack(
+        ttk.Button(buttons, text=tr("adb-Datei auswählen …"), command=lambda: self._choose_adb_file(dialog)).pack(
             side="left", padx=8
         )
-        ttk.Button(buttons, text="Schließen", command=dialog.destroy).pack(side="right")
+        ttk.Button(buttons, text=tr("Schließen"), command=dialog.destroy).pack(side="right")
 
         ttk.Label(
             frame,
-            text="Linux: Bei „keine Berechtigung“ zusätzlich die udev-Regeln installieren (siehe Hilfe).",
+            text=tr("Linux: Bei „keine Berechtigung“ zusätzlich die udev-Regeln installieren (siehe Hilfe)."),
             style="Muted.TLabel",
             wraplength=560,
         ).pack(anchor="w", pady=(14, 0))
@@ -344,8 +364,8 @@ class AppBase(tk.Tk):
         if self._adb_downloading:
             return
         self._adb_downloading = True
-        progress_label.configure(text="Download läuft …")
-        self._log("Lade Android Platform-Tools von dl.google.com …", "muted")
+        progress_label.configure(text=tr("Download läuft …"))
+        self._log(tr("Lade Android Platform-Tools von dl.google.com …"), "muted")
 
         def progress(received: int, total: int) -> None:
             self.queue.put(("adb_download", received, total))
@@ -365,25 +385,25 @@ class AppBase(tk.Tk):
             self.adb_version = ""
             self._refresh_adb_label()
             self._load_adb_version()
-            self._log(f"Platform-Tools installiert: {path}", "ok")
-            progress_label.configure(text=f"Installiert: {path}")
+            self._log(tr("Platform-Tools installiert: {path}", path=path), "ok")
+            progress_label.configure(text=tr("Installiert: {path}", path=path))
             if dialog.winfo_exists():
                 dialog.destroy()
             self.refresh_devices()
 
         def failed(exc) -> None:
             self._adb_downloading = False
-            progress_label.configure(text=f"Fehler: {exc}")
-            messagebox.showerror("Download fehlgeschlagen", str(exc), parent=dialog)
-            self._log(f"ADB-Download fehlgeschlagen: {exc}", "error")
+            progress_label.configure(text=tr("Fehler: {exc}", exc=exc))
+            messagebox.showerror(tr("Download fehlgeschlagen"), tr("Fehler: {exc}", exc=exc), parent=dialog)
+            self._log(tr("ADB-Download fehlgeschlagen: {exc}", exc=exc), "error")
 
         self._run_task("adb_download", work, on_done=done, on_error=failed, busy=False)
 
     def _choose_adb_file(self, dialog: tk.Toplevel) -> None:
         path = filedialog.askopenfilename(
             parent=dialog,
-            title="adb auswählen",
-            filetypes=[("adb", "adb*"), ("Alle Dateien", "*")],
+            title=tr("adb auswählen"),
+            filetypes=[("adb", "adb*"), (tr("Alle Dateien"), "*")],
         )
         if not path:
             return
@@ -398,7 +418,7 @@ class AppBase(tk.Tk):
         self._save_settings()
         self._refresh_adb_label()
         self._load_adb_version()
-        self._log(f"adb ausgewählt: {adb.path}", "ok")
+        self._log(tr("adb ausgewählt: {path}", path=adb.path), "ok")
         dialog.destroy()
         self.refresh_devices()
 
@@ -417,7 +437,7 @@ class AppBase(tk.Tk):
                 self._apply_devices_error(str(exc))
                 return
         self._devices_loading = True
-        self._set_status("Suche angeschlossene Geräte …")
+        self._set_status(tr("Suche angeschlossene Geräte …"))
         adb = self.adb
 
         def work():
@@ -439,13 +459,13 @@ class AppBase(tk.Tk):
         self.device_combo.configure(values=labels or ["—"])
         if not devices:
             self.device = None
-            self.device_combo.configure(values=["Kein Gerät verbunden"])
-            self.device_var.set("Kein Gerät verbunden")
+            self.device_combo.configure(values=[tr("Kein Gerät verbunden")])
+            self.device_var.set(tr("Kein Gerät verbunden"))
             self._update_state_badge(None)
             self._update_help(None)
             self._clear_overview()
-            self._set_status("Kein Gerät gefunden")
-            self._log("Kein Android-Gerät gefunden.", "warn")
+            self._set_status(tr("Kein Gerät gefunden"))
+            self._log(tr("Kein Android-Gerät gefunden."), "warn")
             return
         preferred = initial or (self.device.serial if self.device else None)
         selected = next((device for device in devices if preferred and device.serial == preferred), None)
@@ -456,28 +476,23 @@ class AppBase(tk.Tk):
         self._set_device(selected)
         self._initial_device = None
         ready = sum(1 for device in devices if device.ready)
-        self._log(f"{len(devices)} Gerät(e) gefunden, {ready} einsatzbereit.", "ok" if ready else "warn")
+        self._log(
+            tr("{n} Gerät(e) gefunden, {ready} einsatzbereit.", n=len(devices), ready=ready),
+            "ok" if ready else "warn",
+        )
 
     def _apply_devices_error(self, message: str) -> None:
         self._devices_loading = False
-        self._set_status("Kein Gerät gefunden")
-        self.device_combo.configure(values=["Kein Gerät verbunden"])
-        self.device_var.set("Kein Gerät verbunden")
+        self._set_status(tr("Kein Gerät gefunden"))
+        self.device_combo.configure(values=[tr("Kein Gerät verbunden")])
+        self.device_var.set(tr("Kein Gerät verbunden"))
         self.device = None
         self._update_state_badge(None)
         self._update_help(None)
         self._clear_overview()
-        self._log(f"Gerätesuche: {message}", "warn")
+        self._log(tr("Gerätesuche: {message}", message=message), "warn")
         if not self.adb and hasattr(self, "help_text"):
-            set_text(
-                self.help_text,
-                "ADB ist noch nicht eingerichtet.\n\n"
-                "Klicke oben rechts auf „ADB einrichten“, um die offiziellen Platform-Tools "
-                "herunterzuladen. Danach USB-Debugging am Telefon aktivieren und das Gerät "
-                "neu anschließen.\n\n"
-                "Ohne ADB ist keine Datenrettung möglich – das ist eine Sicherheitsbeschränkung "
-                "von Android und lässt sich nicht umgehen.",
-            )
+            set_text(self.help_text, tr_text("help.no_adb"))
 
     def _on_device_selected(self, _event=None) -> None:
         device = self._device_map.get(self.device_var.get())
@@ -491,72 +506,59 @@ class AppBase(tk.Tk):
         self.title(f"{APP_NAME} – {device.display_model}")
         self._update_state_badge(device)
         self._update_help(device)
-        self._set_status(f"{device.display_model} · {device.state_de}")
+        self._set_status(f"{device.display_model} · {tr(device.state_de)}")
         if device.ready:
             if changed or not self.quick:
                 self._refresh_quick_info()
         else:
             self._clear_overview()
-            self._log(f"{device.serial}: {state_hint(device.state)}", "warn")
+            self._log(f"{device.serial}: {tr(state_hint(device.state))}", "warn")
 
     def _update_state_badge(self, device) -> None:
         if device is None:
-            text, fg, bg = "Kein Gerät", MUTED, CARD2
+            text, fg, bg = tr("Kein Gerät"), MUTED, CARD2
         elif device.ready:
-            text, fg, bg = device.state_de, ACCENT, ACCENT_DARK
+            text, fg, bg = tr(device.state_de), ACCENT, ACCENT_DARK
         elif device.state in {"unauthorized", "authorizing"}:
-            text, fg, bg = device.state_de, AMBER, "#3b2300"
+            text, fg, bg = tr(device.state_de), AMBER, "#3b2300"
         else:
-            text, fg, bg = device.state_de, RED, "#3a1d27"
+            text, fg, bg = tr(device.state_de), RED, "#3a1d27"
         self.state_badge.configure(text=text, fg=fg, bg=bg)
 
     def _update_help(self, device) -> None:
         if not hasattr(self, "help_text"):
             return
         if device is None:
-            text = (
-                "Kein Gerät verbunden.\n\n"
-                "1. Entwickleroptionen aktivieren: Einstellungen → Über das Telefon → "
-                "7× auf „Build-Nummer“ tippen.\n"
-                "2. In den Entwickleroptionen „USB-Debugging“ einschalten.\n"
-                "3. Telefon per USB verbinden und den Dialog „USB-Debugging zulassen“ bestätigen.\n\n"
-                "Bei defektem Display: OTG-Adapter mit Maus verwenden, um den Dialog zu bestätigen. "
-                "Alternativ ins Recovery wechseln – dort ist ADB oft ohne Bestätigung nutzbar.\n\n"
-                "Linux: udev-Regeln installieren, falls „keine Berechtigung“ erscheint (siehe Hilfe)."
-            )
+            text = tr_text("help.no_device")
         elif not device.ready:
-            text = (
-                f"Status: {device.state_de}\n\n{state_hint(device.state)}\n\n"
-                "Weitere Schritte findest du unter „Hilfe“ oben rechts."
+            text = tr(
+                "Status: {state}\n\n{hint}\n\nWeitere Schritte findest du unter „Hilfe“ oben rechts.",
+                state=tr(device.state_de),
+                hint=tr(state_hint(device.state)),
             )
         else:
-            text = (
-                f"{device.display_model} ist bereit.\n\n"
-                "Empfohlener Ablauf:\n"
-                "1. Hardware-Check starten – zeigt Akku, Speicher, Sensoren und Systemzustand.\n"
-                "2. Datenrettung öffnen – Zielordner wählen und die gewünschten Bereiche sichern.\n"
-                "3. SMS, Kontakte und Anrufliste werden automatisch mit exportiert.\n\n"
-                "Bei defektem Display oder Touch: Werkzeuge → Fernbedienung oder "
-                "OTG-Blindmodus. scrcpy lässt sich dort direkt nachladen.\n\n"
-                "Alle Zugriffe erfolgen lesend; es werden keine Daten gelöscht."
-            )
+            text = tr_text("help.device_ready").format(model=device.display_model)
         set_text(self.help_text, text)
 
     def _require_device(self):
         if not self.adb:
             messagebox.showwarning(
-                "ADB fehlt",
-                "adb wurde nicht gefunden. Bitte zuerst „ADB einrichten“ oben rechts öffnen.",
+                tr("ADB fehlt"),
+                tr("adb wurde nicht gefunden. Bitte zuerst „ADB einrichten“ oben rechts öffnen."),
                 parent=self,
             )
             return None
         if not self.device:
-            messagebox.showwarning("Kein Gerät", "Bitte ein Gerät anschließen und autorisieren.", parent=self)
+            messagebox.showwarning(tr("Kein Gerät"), tr("Bitte ein Gerät anschließen und autorisieren."), parent=self)
             return None
         if not self.device.ready:
             messagebox.showerror(
-                "Gerät nicht bereit",
-                f"Status: {self.device.state_de}\n\n{state_hint(self.device.state)}",
+                tr("Gerät nicht bereit"),
+                tr(
+                    "Status: {state}\n\n{hint}",
+                    state=tr(self.device.state_de),
+                    hint=tr(state_hint(self.device.state)),
+                ),
                 parent=self,
             )
             return None
@@ -583,7 +585,9 @@ class AppBase(tk.Tk):
     def _run_task(self, name: str, fn, on_done=None, on_error=None, busy: bool = True) -> bool:
         if busy:
             if self._task_running:
-                messagebox.showinfo("Bitte warten", "Es läuft bereits eine Aufgabe. Bitte kurz warten.", parent=self)
+                messagebox.showinfo(
+                    tr("Bitte warten"), tr("Es läuft bereits eine Aufgabe. Bitte kurz warten."), parent=self
+                )
                 return False
             self._task_running = True
             self.configure(cursor="watch")
@@ -617,9 +621,9 @@ class AppBase(tk.Tk):
                 elif kind == "adb_download":
                     received, total = message[1], message[2]
                     if total:
-                        self._set_status(f"ADB-Download: {received * 100 // total} %")
+                        self._set_status(tr("ADB-Download: {percent} %", percent=received * 100 // total))
                     else:
-                        self._set_status(f"ADB-Download: {human_size(received)}")
+                        self._set_status(tr("ADB-Download: {size}", size=human_size(received)))
                 elif kind == "adb_version":
                     self.adb_version = message[1]
                     self._refresh_adb_label()
@@ -636,8 +640,8 @@ class AppBase(tk.Tk):
                         try:
                             callback(result)
                         except Exception as exc:  # noqa: BLE001
-                            self._log(f"Interner Fehler ({name}): {exc}", "error")
-                            messagebox.showerror("Fehler", str(exc), parent=self)
+                            self._log(tr("Interner Fehler ({name}): {exc}", name=name, exc=exc), "error")
+                            messagebox.showerror(tr("Fehler"), str(exc), parent=self)
                 elif kind == "task_error":
                     _, name, exc, callback, busy = message
                     if busy:
@@ -648,9 +652,9 @@ class AppBase(tk.Tk):
                         try:
                             callback(exc)
                         except Exception:  # noqa: BLE001
-                            messagebox.showerror("Fehler", str(exc), parent=self)
+                            messagebox.showerror(tr("Fehler"), str(exc), parent=self)
                     else:
-                        messagebox.showerror("Fehler", str(exc), parent=self)
+                        messagebox.showerror(tr("Fehler"), str(exc), parent=self)
                 elif kind == "logcat_progress" and hasattr(self, "_logcat_progress"):
                     self._logcat_progress(message[1])
                 elif kind == "logcat_done" and hasattr(self, "_logcat_done"):
@@ -685,19 +689,19 @@ class AppBase(tk.Tk):
     def _save_log(self) -> None:
         path = filedialog.asksaveasfilename(
             parent=self,
-            title="Protokoll speichern",
+            title=tr("Protokoll speichern"),
             defaultextension=".txt",
             initialfile=f"androrescue_log_{time.strftime('%Y-%m-%d_%H-%M')}.txt",
             initialdir=str(Path.home()),
-            filetypes=[("Text", "*.txt"), ("Alle Dateien", "*")],
+            filetypes=[("Text", "*.txt"), (tr("Alle Dateien"), "*")],
         )
         if not path:
             return
         try:
             Path(path).write_text(self.log_text.get("1.0", "end"), encoding="utf-8")
-            self._log(f"Protokoll gespeichert: {path}", "ok")
+            self._log(tr("Protokoll gespeichert: {path}", path=path), "ok")
         except OSError as exc:
-            messagebox.showerror("Speichern", str(exc), parent=self)
+            messagebox.showerror(tr("Speichern"), str(exc), parent=self)
 
     def _add_report(self, title: str, path: str) -> None:
         if not path or not Path(path).exists() or not hasattr(self, "reports_tree"):
@@ -710,11 +714,11 @@ class AppBase(tk.Tk):
 
     def _open_path(self, path: str) -> None:
         if not open_path(path):
-            messagebox.showwarning("Öffnen", f"Konnte nicht geöffnet werden:\n{path}", parent=self)
+            messagebox.showwarning(tr("Öffnen"), tr("Konnte nicht geöffnet werden:\n{path}", path=path), parent=self)
 
     def _choose_dest(self) -> None:
         current = self.dest_var.get().strip() if hasattr(self, "dest_var") else str(Path.home())
-        path = filedialog.askdirectory(parent=self, title="Zielordner wählen", initialdir=current or str(Path.home()))
+        path = filedialog.askdirectory(parent=self, title=tr("Zielordner wählen"), initialdir=current or str(Path.home()))
         if path:
             self.dest_var.set(path)
 
@@ -752,9 +756,11 @@ class AppBase(tk.Tk):
     def _on_close(self) -> None:
         if self._task_running:
             if not self._ask_yes_no(
-                "Aufgabe läuft",
-                "Es läuft noch eine Aufgabe. Trotzdem beenden?\n"
-                "Eine laufende Sicherung wird abgebrochen (Teildaten bleiben erhalten).",
+                tr("Aufgabe läuft"),
+                tr(
+                    "Es läuft noch eine Aufgabe. Trotzdem beenden?\n"
+                    "Eine laufende Sicherung wird abgebrochen (Teildaten bleiben erhalten)."
+                ),
             ):
                 return
         self.stop_event.set()
@@ -796,9 +802,9 @@ class AppBase(tk.Tk):
             answer["value"] = value
             dialog.destroy()
 
-        ttk.Button(buttons, text=no, command=lambda: close(False)).pack(side="right")
+        ttk.Button(buttons, text=tr(no), command=lambda: close(False)).pack(side="right")
         ttk.Button(
-            buttons, text=yes, style="Accent.TButton", command=lambda: close(True)
+            buttons, text=tr(yes), style="Accent.TButton", command=lambda: close(True)
         ).pack(side="right", padx=(0, 8))
         dialog.protocol("WM_DELETE_WINDOW", lambda: close(False))
         dialog.bind("<Escape>", lambda _event: close(False))
@@ -815,22 +821,19 @@ class AppBase(tk.Tk):
     def _show_about(self) -> None:
         messagebox.showinfo(
             APP_NAME,
-            f"{APP_NAME} {APP_VERSION}\n{APP_TAGLINE}\n\n"
-            "Lesende ADB-Diagnose und Datenrettung.\n"
-            "Nur für Geräte verwenden, für die eine Berechtigung vorliegt.\n\n"
-            "Lizenz: MIT · Keine Gewähr für Datenverlust oder Geräteschäden.",
+            f"{APP_NAME} {APP_VERSION}\n{tr(APP_TAGLINE)}\n\n{tr_text('about')}",
             parent=self,
         )
 
     def _show_help(self) -> None:
         dialog = tk.Toplevel(self)
-        dialog.title("Hilfe – AndroRescue")
+        dialog.title(tr("Hilfe – AndroRescue"))
         dialog.configure(bg=BG)
         dialog.transient(self)
         dialog.geometry("760x680")
         frame = ttk.Frame(dialog, padding=18)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text="Hilfe & Anleitung", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(frame, text=tr("Hilfe & Anleitung"), style="Title.TLabel").pack(anchor="w")
         text = tk.Text(
             frame,
             wrap="word",
@@ -847,71 +850,14 @@ class AppBase(tk.Tk):
         text.configure(yscrollcommand=scroll.set)
         text.pack(side="left", fill="both", expand=True, pady=(10, 8))
         scroll.pack(side="right", fill="y", pady=(10, 8))
-        text.insert(
-            "1.0",
-            """USB-DEBUGGING AKTIVIEREN
-1. Einstellungen → Über das Telefon → 7× auf „Build-Nummer“ tippen.
-2. Einstellungen → System → Entwickleroptionen → „USB-Debugging“ einschalten.
-3. Gerät per USB verbinden, USB-Modus „Dateiübertragung“ wählen.
-4. Den Dialog „USB-Debugging zulassen“ mit „Immer zulassen“ bestätigen.
-
-DEFEKTES DISPLAY / DEFEKTER TOUCH
-• OTG-Adapter + USB-Maus: damit lässt sich der Autorisierungsdialog bedienen.
-• Bei aktiviertem ADB: Tab „Werkzeuge“ → Fernbedienung. HOME, BACK, ENTER, POWER und
-  Wischgesten funktionieren ohne Touchscreen.
-• Ohne ADB-Freigabe: Tab „Werkzeuge“ → OTG-Blindmodus. scrcpy wirkt dann als
-  USB-Tastatur/Maus (kein Videobild). PIN tippen, dann Tab/Leertaste/Enter für den
-  ADB-Dialog. „scrcpy einrichten“ lädt die offizielle Version von GitHub nach.
-• Bildschirmspiegelung mit ADB: „Bildschirm spiegeln“. Alternativ scrcpy manuell
-  installieren (Linux: pacman/apt, Windows: github.com/Genymobile/scrcpy).
-• Recovery-Modus: Oft ist adb dort ohne Autorisierung nutzbar. Daten liegen meist unter
-  /sdcard und können mit der Datenrettung gesichert werden.
-• Startet Android nicht mehr: „Fastboot-Info lesen“ zeigt Bootloader-Variablen
-  (nur lesend). „USB-Diagnose“ prüft Kabel, Port und Treiber.
-
-NICHT AUTORISIERT / OFFLINE
-• Dialog am Telefon bestätigen; ggf. „USB-Debugging widerrufen“ und neu verbinden.
-• Kabel und USB-Port wechseln (keine reinen Ladekabel).
-• Linux: udev-Regeln installieren:
-    sudo cp packaging/99-androrescue.rules /etc/udev/rules.d/
-    sudo udevadm control --reload-rules && sudo udevadm trigger
-  Danach neu anmelden bzw. Gerät neu einstecken.
-• Windows: Herstellertreiber (z. B. Google USB Driver, Samsung USB Driver) installieren.
-• Ohne USB-Debugging: MTP-Modus am Telefon wählen und in der App „MTP öffnen“ bzw.
-  „MTP einbinden“. Unter Linux wird simple-mtpfs, jmtpfs oder GVFS benötigt.
-
-WAS KANN GERETTET WERDEN?
-• Fotos/Videos, Downloads, Dokumente, Musik, WhatsApp-Medien und -Datenbanken,
-  Telegram-/Signal-Anhänge, Sprachaufnahmen, Android/media und externe SD-Karten.
-• SMS, Kontakte und Anrufliste werden über Android-Content-Provider exportiert.
-• App-APKs können je nach Android-Version eingeschränkt gesichert werden.
-
-GRENZEN
-• Ab Android 11 sind Android/data und viele App-Ordner für ADB gesperrt.
-• WhatsApp-Datenbanken (msgstore.db.crypt*) sind ohne Schlüssel aus den App-Daten nicht
-  entschlüsselbar; die Medien bleiben aber lesbar.
-• Verschlüsselte Geräte müssen entsperrt sein, damit /data lesbar ist.
-• Ein wirklich toter Akku, Wasserschaden oder defekter Flash-Speicher lässt sich per
-  Software nicht retten – dann ist professionelle Datenrettung (z. B. JTAG/EDL) nötig.
-
-SICHERHEIT
-• Alle Funktionen arbeiten lesend. Es werden keine Gerätedaten verändert.
-• Sicherungen enthalten persönliche Daten. Zielordner verschlüsseln und nicht teilen.
-• Nur Geräte auswerten, für die du eine ausdrückliche Berechtigung hast.
-
-RECHTLICHES
-AndroRescue ist ein Hilfswerkzeug, kein forensisches Beweismittel. Die Nutzung erfolgt
-auf eigene Verantwortung. Bei fremden Geräten ist die Zustimmung der Eigentümerin oder
-des Eigentümers erforderlich.
-""",
-        )
+        text.insert("1.0", tr_text("help.main"))
         text.configure(state="disabled")
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x")
-        ttk.Button(buttons, text="Schließen", command=dialog.destroy).pack(side="right")
+        ttk.Button(buttons, text=tr("Schließen"), command=dialog.destroy).pack(side="right")
         ttk.Button(
             buttons,
-            text="udev-Befehl kopieren",
+            text=tr("udev-Befehl kopieren"),
             command=lambda: self._copy_udev(dialog),
         ).pack(side="left")
 
@@ -922,4 +868,54 @@ des Eigentümers erforderlich.
         )
         self.clipboard_clear()
         self.clipboard_append(command)
-        self._log("udev-Befehl in die Zwischenablage kopiert.", "muted")
+        self._log(tr("udev-Befehl in die Zwischenablage kopiert."), "muted")
+
+    # ------------------------------------------------------------------ Sprache
+    def _on_language_selected(self, _event=None) -> None:
+        """Sprachwechsel unten in der Statusleiste; Fenster wird neu aufgebaut."""
+        new_lang = self.lang_var.get()
+        code = next((code for code, label in LANG_LABELS.items() if label == new_lang), None)
+        if code is None or code == get_language():
+            return
+        if self._task_running:
+            self.lang_var.set(LANG_LABELS[get_language()])
+            messagebox.showinfo(
+                tr("Bitte warten"),
+                tr("Sprache kann während einer laufenden Aufgabe nicht geändert werden. Bitte kurz warten."),
+                parent=self,
+            )
+            return
+        set_language(code)
+        self.settings["lang"] = code
+        self._save_settings()
+        self._rebuild_ui()
+        self._log(tr("Sprache geändert."), "muted")
+
+    def _rebuild_ui(self) -> None:
+        """Baut das komplette Fenster in der aktiven Sprache neu auf."""
+        reports: list[tuple[str, str]] = []
+        if hasattr(self, "reports_tree"):
+            for item in self.reports_tree.get_children():
+                values = self.reports_tree.item(item, "values")
+                path = self.report_paths.get(item)
+                if path:
+                    reports.append((str(values[0]) if values else "", path))
+        self.unbind_all("<MouseWheel>")
+        self.unbind_all("<Button-4>")
+        self.unbind_all("<Button-5>")
+        for child in tuple(self.winfo_children()):
+            child.destroy()
+        self.quick = {}
+        self.report_paths = {}
+        self._build_ui()
+        self.title(f"{APP_NAME} {APP_VERSION} – {tr(APP_TAGLINE)}")
+        for title, path in reports:
+            self._add_report(title, path)
+        self._refresh_adb_label()
+        if self.logcat_process is not None:
+            self.logcat_btn.configure(text=tr("Logcat beenden"))
+            if self.logcat_path:
+                self.logcat_status_var.set(
+                    tr("Logcat läuft → {path}", path=self.logcat_path)
+                )
+        self.refresh_devices()

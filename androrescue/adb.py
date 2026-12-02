@@ -12,6 +12,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from .i18n import tr
 from .parsers import DeviceEntry, parse_devices, parse_getprop
 from .util import data_dir, is_windows, sh_quote
 
@@ -101,28 +102,28 @@ def translate_error(raw: str) -> str:
     text = (raw or "").strip()
     lower = text.lower()
     if "device unauthorized" in lower or "unauthorized" in lower:
-        return (
+        return tr(
             "Gerät nicht autorisiert. Bitte auf dem Gerät „USB-Debugging zulassen“ bestätigen. "
             "Bei defektem Display: OTG-Maus anschließen oder Tastatur + Enter nutzen."
         )
     if "device offline" in lower:
-        return (
+        return tr(
             "Gerät ist offline. USB-Kabel prüfen, „adb kill-server && adb start-server“ ausführen "
             "und das Gerät neu anschließen."
         )
     if "no devices/emulators found" in lower or "device 'none' not found" in lower:
-        return "Kein Gerät gefunden. USB-Debugging aktiviert? Kabel und Modus (Dateiübertragung/PTP) prüfen."
+        return tr("Kein Gerät gefunden. USB-Debugging aktiviert? Kabel und Modus (Dateiübertragung/PTP) prüfen.")
     if "more than one device" in lower:
-        return "Mehrere Geräte angeschlossen. Bitte ein Gerät auswählen."
+        return tr("Mehrere Geräte angeschlossen. Bitte ein Gerät auswählen.")
     if "insufficient permissions" in lower or "permission denied" in lower:
-        return "Keine ausreichenden Rechte. Unter Linux udev-Regeln installieren, ggf. ist Root nötig."
+        return tr("Keine ausreichenden Rechte. Unter Linux udev-Regeln installieren, ggf. ist Root nötig.")
     if "closed" in lower or "connection reset" in lower:
-        return "Verbindung zum Gerät wurde unterbrochen. Kabel/Port prüfen und erneut versuchen."
+        return tr("Verbindung zum Gerät wurde unterbrochen. Kabel/Port prüfen und erneut versuchen.")
     if "no such file or directory" in lower or "not found" in lower:
         return text
     if "failed to authenticate" in lower:
-        return "ADB-Authentifizierung fehlgeschlagen. Auf dem Gerät den RSA-Schlüssel bestätigen."
-    return text or "Unbekannter ADB-Fehler."
+        return tr("ADB-Authentifizierung fehlgeschlagen. Auf dem Gerät den RSA-Schlüssel bestätigen.")
+    return text or tr("Unbekannter ADB-Fehler.")
 
 
 class Adb:
@@ -132,8 +133,10 @@ class Adb:
         resolved = find_adb(path)
         if not resolved:
             raise AdbNotFound(
-                "adb wurde nicht gefunden. Bitte Android Platform-Tools installieren "
-                "oder in der App unter „ADB einrichten“ herunterladen."
+                tr(
+                    "adb wurde nicht gefunden. Bitte Android Platform-Tools installieren "
+                    "oder in der App unter „ADB einrichten“ herunterladen."
+                )
             )
         self.path = resolved
 
@@ -150,11 +153,13 @@ class Adb:
                 errors="replace",
             )
         except subprocess.TimeoutExpired as exc:
-            raise AdbError(f"ADB-Zeitüberschreitung nach {int(timeout)} s: {' '.join(args)}") from exc
+            raise AdbError(
+                tr("ADB-Zeitüberschreitung nach {timeout} s: {args}", timeout=int(timeout), args=" ".join(args))
+            ) from exc
         except FileNotFoundError as exc:
-            raise AdbNotFound(f"adb nicht ausführbar: {self.path}") from exc
+            raise AdbNotFound(tr("adb nicht ausführbar: {path}", path=self.path)) from exc
         except (OSError, PermissionError) as exc:
-            raise AdbError(f"adb konnte nicht gestartet werden: {exc}") from exc
+            raise AdbError(tr("adb konnte nicht gestartet werden: {exc}", exc=exc)) from exc
         return CmdResult(proc.stdout or "", proc.stderr or "", proc.returncode)
 
     def popen(self, args: list[str], stderr: int = subprocess.PIPE) -> subprocess.Popen:
@@ -166,9 +171,9 @@ class Adb:
                 bufsize=0,
             )
         except FileNotFoundError as exc:
-            raise AdbNotFound(f"adb nicht ausführbar: {self.path}") from exc
+            raise AdbNotFound(tr("adb nicht ausführbar: {path}", path=self.path)) from exc
         except OSError as exc:
-            raise AdbError(f"adb konnte nicht gestartet werden: {exc}") from exc
+            raise AdbError(tr("adb konnte nicht gestartet werden: {exc}", exc=exc)) from exc
 
     def version(self) -> str:
         result = self.run_text(["version"], timeout=15)
@@ -204,9 +209,13 @@ class Adb:
                 if device.state == "device":
                     return
                 raise DeviceError(
-                    f"Gerät ist nicht bereit (Status: {device.state_de}). {state_hint(device.state)}"
+                    tr(
+                        "Gerät ist nicht bereit (Status: {state}). {hint}",
+                        state=device.state_de,
+                        hint=state_hint(device.state),
+                    )
                 )
-        raise DeviceError(f"Gerät {serial} wurde nicht gefunden.")
+        raise DeviceError(tr("Gerät {serial} wurde nicht gefunden.", serial=serial))
 
     # ------------------------------------------------------------------ Shell
     def shell(self, serial: str, command: str, timeout: float = 60.0, check: bool = False) -> CmdResult:
@@ -245,7 +254,7 @@ class Adb:
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.communicate()
-            raise AdbError("Zeitüberschreitung beim Lesen vom Gerät.")
+            raise AdbError(tr("Zeitüberschreitung beim Lesen vom Gerät."))
         if proc.returncode != 0:
             message = (stderr or b"").decode("utf-8", "replace")
             raise DeviceError(translate_error(message))
@@ -291,10 +300,10 @@ class Adb:
                 while True:
                     if stop_event is not None and stop_event.is_set():
                         proc.kill()
-                        raise OperationCancelled("Vorgang abgebrochen.")
+                        raise OperationCancelled(tr("Vorgang abgebrochen."))
                     if timeout and time.monotonic() - started > timeout:
                         proc.kill()
-                        raise AdbError("Zeitüberschreitung beim Herunterladen.")
+                        raise AdbError(tr("Zeitüberschreitung beim Herunterladen."))
                     chunk = proc.stdout.read(1024 * 1024)
                     if not chunk:
                         break
@@ -362,38 +371,38 @@ class Adb:
                 errors="replace",
             )
         except subprocess.TimeoutExpired as exc:
-            raise AdbError("Zeitüberschreitung beim Pairing.") from exc
+            raise AdbError(tr("Zeitüberschreitung beim Pairing.")) from exc
         return (proc.stdout + "\n" + proc.stderr).strip()
 
 
 def state_hint(state: str) -> str:
     hints = {
-        "device": "Gerät ist verbunden und einsatzbereit.",
-        "unauthorized": (
+        "device": tr("Gerät ist verbunden und einsatzbereit."),
+        "unauthorized": tr(
             "Auf dem Gerät den Dialog „USB-Debugging zulassen“ bestätigen. "
             "Display defekt? OTG-Maus anschließen, entsperren und Dialog antippen. "
             "Alternativ in den Recovery-Modus wechseln (dort ist oft kein Debugging nötig)."
         ),
-        "offline": (
+        "offline": tr(
             "Gerät antwortet nicht. Kabel/anderen USB-Port testen, ADB-Server neu starten "
             "und USB-Modus auf „Dateiübertragung“ stellen."
         ),
-        "recovery": (
+        "recovery": tr(
             "Gerät ist im Recovery-Modus. Daten unter /sdcard lassen sich meist direkt sichern. "
             "ADB ist dort oft ohne Autorisierung nutzbar."
         ),
-        "sideload": (
+        "sideload": tr(
             "Sideload-Modus: Hierüber lassen sich nur Updates installieren, keine Daten sichern. "
             "Bitte in Recovery/System wechseln."
         ),
-        "bootloader": "Bootloader/Fastboot: Datenrettung ist hier nicht möglich; Fastboot-Befehle nutzen.",
-        "no permissions": (
+        "bootloader": tr("Bootloader/Fastboot: Datenrettung ist hier nicht möglich; Fastboot-Befehle nutzen."),
+        "no permissions": tr(
             "Linux: udev-Regeln für das Gerät installieren (siehe Hilfe) und neu anmelden. "
             "Windows: passenden USB-Treiber installieren."
         ),
-        "authorizing": "Autorisierung läuft – bitte auf dem Gerät bestätigen.",
+        "authorizing": tr("Autorisierung läuft – bitte auf dem Gerät bestätigen."),
     }
-    return hints.get(state, "Unbekannter Gerätestatus.")
+    return hints.get(state, tr("Unbekannter Gerätestatus."))
 
 
 def run_simple(args: list[str], timeout: float = 30.0) -> CmdResult:

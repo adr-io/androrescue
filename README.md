@@ -59,6 +59,9 @@ gelöscht.
 - **WLAN-ADB:** Verbinden und Pairing (Android 11+), falls die USB-Buchse defekt ist.
 - **Berichte:** eigenständige HTML-Dateien (ohne Internetverbindung lesbar) und JSON
   für die Weiterverarbeitung.
+- **Zweisprachig (DE/EN):** unten in der Statusleiste lässt sich die Sprache
+  jederzeit zwischen Deutsch und English umstellen. Die Wahl wird gespeichert;
+  das Fenster baut sich sofort in der gewählten Sprache neu auf.
 
 ## Voraussetzungen
 

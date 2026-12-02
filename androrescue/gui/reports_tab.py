@@ -6,6 +6,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 import tkinter as tk
 
+from ..i18n import tr
 from ..util import open_path
 
 
@@ -17,14 +18,14 @@ class ReportsMixin:
 
         toolbar = ttk.Frame(tab, style="Card.TFrame", padding=12)
         toolbar.grid(row=0, column=0, sticky="ew", pady=(0, 8))
-        ttk.Button(toolbar, text="Ausgewählten Bericht öffnen", style="Accent.TButton", command=self._open_selected_report).pack(
+        ttk.Button(toolbar, text=tr("Ausgewählten Bericht öffnen"), style="Accent.TButton", command=self._open_selected_report).pack(
             side="left"
         )
-        ttk.Button(toolbar, text="Ordner öffnen", command=self._open_report_folder).pack(side="left", padx=8)
-        ttk.Button(toolbar, text="Liste leeren", command=self._clear_reports).pack(side="left")
+        ttk.Button(toolbar, text=tr("Ordner öffnen"), command=self._open_report_folder).pack(side="left", padx=8)
+        ttk.Button(toolbar, text=tr("Liste leeren"), command=self._clear_reports).pack(side="left")
         ttk.Button(
             toolbar,
-            text="Zielordner öffnen",
+            text=tr("Zielordner öffnen"),
             command=self._open_rescue_folder,
         ).pack(side="right")
 
@@ -33,8 +34,8 @@ class ReportsMixin:
         frame.rowconfigure(0, weight=1)
         frame.columnconfigure(0, weight=1)
         self.reports_tree = ttk.Treeview(frame, columns=("title", "path"), show="headings", selectmode="browse")
-        self.reports_tree.heading("title", text="Bericht")
-        self.reports_tree.heading("path", text="Pfad")
+        self.reports_tree.heading("title", text=tr("Bericht"))
+        self.reports_tree.heading("path", text=tr("Pfad"))
         self.reports_tree.column("title", width=260, stretch=False)
         self.reports_tree.column("path", width=720, stretch=True)
         scroll = ttk.Scrollbar(frame, orient="vertical", command=self.reports_tree.yview)
@@ -45,8 +46,10 @@ class ReportsMixin:
 
         ttk.Label(
             tab,
-            text="Hier erscheinen Berichte, Screenshots und Diagnosedateien dieser Sitzung. "
-            "Die Dateien bleiben unabhängig von AndroRescue erhalten.",
+            text=tr(
+                "Hier erscheinen Berichte, Screenshots und Diagnosedateien dieser Sitzung. "
+                "Die Dateien bleiben unabhängig von AndroRescue erhalten."
+            ),
             style="Muted.TLabel",
         ).grid(row=2, column=0, sticky="w", pady=(8, 0))
 
@@ -59,14 +62,14 @@ class ReportsMixin:
     def _open_selected_report(self) -> None:
         path = self._selected_report()
         if not path:
-            messagebox.showinfo("Berichte", "Bitte zuerst einen Bericht auswählen.", parent=self)
+            messagebox.showinfo(tr("Berichte"), tr("Bitte zuerst einen Bericht auswählen."), parent=self)
             return
         self._open_path(path)
 
     def _open_report_folder(self) -> None:
         path = self._selected_report()
         if not path:
-            messagebox.showinfo("Berichte", "Bitte zuerst einen Bericht auswählen.", parent=self)
+            messagebox.showinfo(tr("Berichte"), tr("Bitte zuerst einen Bericht auswählen."), parent=self)
             return
         self._open_path(str(Path(path).parent))
 
@@ -78,7 +81,7 @@ class ReportsMixin:
         if dest and Path(dest).exists():
             self._open_path(dest)
         else:
-            messagebox.showinfo("Zielordner", "Es wurde noch keine Sicherung erstellt.", parent=self)
+            messagebox.showinfo(tr("Zielordner"), tr("Es wurde noch keine Sicherung erstellt."), parent=self)
 
     def _clear_reports(self) -> None:
         self.reports_tree.delete(*self.reports_tree.get_children())

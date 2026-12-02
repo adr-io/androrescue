@@ -7,6 +7,7 @@ import os
 from datetime import datetime
 from pathlib import Path
 
+from .i18n import tr
 from .info import STATUS_LABELS, HardwareReport
 from .rescue import RescueResult
 from .util import APP_NAME, APP_VERSION, human_size
@@ -79,6 +80,11 @@ def _esc(value: object) -> str:
 
 
 def _page(title: str, subtitle: str, body: str) -> str:
+    footer_note = tr(
+        "Erstellt mit {app} {version} · Alle Abfragen erfolgten ausschließlich lesend über ADB.",
+        app=APP_NAME,
+        version=APP_VERSION,
+    )
     return f"""<!doctype html>
 <html lang="de">
 <head>
@@ -95,8 +101,8 @@ def _page(title: str, subtitle: str, body: str) -> str:
 <main>
 {body}
 <footer>
-  Erstellt mit {APP_NAME} {APP_VERSION} · Alle Abfragen erfolgten ausschließlich lesend über ADB.<br>
-  Bitte nur Geräte auswerten, für die eine Berechtigung vorliegt.
+  {footer_note}<br>
+  {tr("Bitte nur Geräte auswerten, für die eine Berechtigung vorliegt.")}
 </footer>
 </main>
 </body>
@@ -112,21 +118,21 @@ def hardware_report_html(report: HardwareReport) -> str:
     cards = f"""
 <div class="cards">
   <div class="card ok"><div class="num">{counts.get('ok', 0)}</div><div class="lbl">OK</div></div>
-  <div class="card warn"><div class="num">{counts.get('warn', 0)}</div><div class="lbl">Hinweise</div></div>
-  <div class="card fail"><div class="num">{counts.get('fail', 0)}</div><div class="lbl">Fehler</div></div>
-  <div class="card info"><div class="num">{counts.get('info', 0)}</div><div class="lbl">Informationen</div></div>
+  <div class="card warn"><div class="num">{counts.get('warn', 0)}</div><div class="lbl">{tr('Hinweise')}</div></div>
+  <div class="card fail"><div class="num">{counts.get('fail', 0)}</div><div class="lbl">{tr('Fehler')}</div></div>
+  <div class="card info"><div class="num">{counts.get('info', 0)}</div><div class="lbl">{tr('Informationen')}</div></div>
 </div>"""
 
     device_rows = [
-        ("Modell", report.model),
+        (tr("Modell"), report.model),
         ("Android", report.android),
-        ("ADB-Seriennummer", report.serial),
-        ("Geräte-Seriennummer", report.device.get("serial", "")),
+        (tr("ADB-Seriennummer"), report.serial),
+        (tr("Geräte-Seriennummer"), report.device.get("serial", "")),
         ("Build", report.device.get("build", "")),
-        ("Sicherheitspatch", report.device.get("security_patch", "")),
+        (tr("Sicherheitspatch"), report.device.get("security_patch", "")),
         ("ABI", report.device.get("abi", "")),
         ("SoC", report.device.get("soc", "")),
-        ("Erstellt", report.generated),
+        (tr("Erstellt"), report.generated),
     ]
     device_kv = "".join(
         f"<div><span>{_esc(label)}</span><b>{_esc(value or '–')}</b></div>" for label, value in device_rows
@@ -137,41 +143,64 @@ def hardware_report_html(report: HardwareReport) -> str:
         rows = []
         for check in checks:
             detail = f'<div class="small">{_esc(check.detail)}</div>' if check.detail else ""
-            pill = f'<span class="pill {check.status}">{_esc(STATUS_LABELS.get(check.status, check.status))}</span>'
+            pill = f'<span class="pill {check.status}">{_esc(tr(STATUS_LABELS.get(check.status, check.status)))}</span>'
             rows.append(
                 f"<tr><td>{_esc(check.title)}{detail}</td><td>{_esc(check.value)}</td><td>{pill}</td></tr>"
             )
         group_html.append(
-            f"<h2>{_esc(group)}</h2><table><thead><tr><th>Prüfung</th><th>Wert</th><th>Status</th></tr></thead>"
+            f"<h2>{_esc(group)}</h2><table><thead><tr><th>{tr('Prüfung')}</th><th>{tr('Wert')}</th>"
+            f"<th>{tr('Status')}</th></tr></thead>"
             f"<tbody>{''.join(rows)}</tbody></table>"
         )
 
+    note_reliability = tr(
+        "Die Werte stammen aus Android-Diagnosediensten und Herstellerangaben. "
+        "Ein defektes Display, Mikrofon oder Lautsprecher lässt sich damit nicht immer "
+        "sicher erkennen. Für Akku, Speicher, Temperatur, Sensoren und Systemzustand "
+        "liefert der Check aber belastbare Anhaltspunkte."
+    )
+    note_root = tr(
+        "Ein <b>Root</b>-Hinweis ist kein Fehler – für Datenrettung kann Root sogar hilfreich sein. "
+        "Ein <b>entsperrter Bootloader</b> oder <b>SELinux permissive</b> ist dagegen ein "
+        "Sicherheitshinweis."
+    )
+    note_privacy = tr(
+        "Dieser Bericht kann Seriennummern, Sensor- und Netzwerkinformationen enthalten. "
+        "Bitte nicht ungeschützt weitergeben oder veröffentlichen."
+    )
+    meta_hw = tr(
+        "Android {android} · Seriennummer {serial} · {generated}",
+        android=_esc(report.android),
+        serial=_esc(report.serial),
+        generated=_esc(report.generated),
+    )
+
     body = f"""
 <section class="hero">
-  <h1>Hardware-Check: {_esc(report.model)}</h1>
-  <div class="meta">Android {_esc(report.android)} · Seriennummer {_esc(report.serial)} · {_esc(report.generated)}</div>
+  <h1>{tr('Hardware-Check: {model}', model=_esc(report.model))}</h1>
+  <div class="meta">{meta_hw}</div>
   <div class="badge {report.verdict_status}">{_esc(report.verdict)}</div>
 </section>
 {cards}
 <div class="grid2">
   <div class="kv">{device_kv}</div>
   <div class="note">
-    <strong>Hinweis zur Aussagekraft</strong>
-    <p>Die Werte stammen aus Android-Diagnosediensten und Herstellerangaben. Ein defektes Display, Mikrofon
-    oder Lautsprecher lässt sich damit nicht immer sicher erkennen. Für Akku, Speicher, Temperatur,
-    Sensoren und Systemzustand liefert der Check aber belastbare Anhaltspunkte.</p>
-    <p>Ein <b>Root</b>-Hinweis ist kein Fehler – für Datenrettung kann Root sogar hilfreich sein.
-    Ein <b>entsperrter Bootloader</b> oder <b>SELinux permissive</b> ist dagegen ein Sicherheitshinweis.</p>
+    <strong>{tr('Hinweis zur Aussagekraft')}</strong>
+    <p>{note_reliability}</p>
+    <p>{note_root}</p>
   </div>
 </div>
 {''.join(group_html)}
 <div class="note warn">
-  <strong>Datenschutz</strong>
-  <p>Dieser Bericht kann Seriennummern, Sensor- und Netzwerkinformationen enthalten. Bitte nicht
-  ungeschützt weitergeben oder veröffentlichen.</p>
+  <strong>{tr('Datenschutz')}</strong>
+  <p>{note_privacy}</p>
 </div>
 """
-    return _page(f"Hardware-Check {report.model}", "Diagnosebericht · Hardware & System", body)
+    return _page(
+        tr("Hardware-Check {model}", model=report.model),
+        tr("Diagnosebericht · Hardware & System"),
+        body,
+    )
 
 
 def _relative(path: str, base: str) -> str:
@@ -187,14 +216,14 @@ def _duration(started: str, finished: str) -> str:
         end = datetime.fromisoformat(finished or started)
         seconds = max(0, int((end - begin).total_seconds()))
         if seconds < 60:
-            return f"{seconds} Sekunden"
-        return f"{seconds // 60} Minuten {seconds % 60} Sekunden"
+            return tr("{n} Sekunden", n=seconds)
+        return tr("{m} Minuten {s} Sekunden", m=seconds // 60, s=seconds % 60)
     except (ValueError, TypeError):
         return "–"
 
 
 def rescue_report_html(result: RescueResult, hardware: HardwareReport | None = None) -> str:
-    status_text = "Datenrettung abgebrochen" if result.stopped else "Datenrettung abgeschlossen"
+    status_text = tr("Datenrettung abgebrochen") if result.stopped else tr("Datenrettung abgeschlossen")
     badge = "warn" if result.stopped else "ok"
     if result.stopped:
         pass
@@ -204,10 +233,10 @@ def rescue_report_html(result: RescueResult, hardware: HardwareReport | None = N
 
     cards = f"""
 <div class="cards">
-  <div class="card ok"><div class="num">{result.files}</div><div class="lbl">Dateien gesichert</div></div>
-  <div class="card info"><div class="num">{human_size(result.bytes)}</div><div class="lbl">Datenmenge</div></div>
-  <div class="card info"><div class="num">{result.skipped}</div><div class="lbl">Übersprungen</div></div>
-  <div class="card {'fail' if result.errors else 'ok'}"><div class="num">{len(result.errors)}</div><div class="lbl">Fehler</div></div>
+  <div class="card ok"><div class="num">{result.files}</div><div class="lbl">{tr('Dateien gesichert')}</div></div>
+  <div class="card info"><div class="num">{human_size(result.bytes)}</div><div class="lbl">{tr('Datenmenge')}</div></div>
+  <div class="card info"><div class="num">{result.skipped}</div><div class="lbl">{tr('Übersprungen')}</div></div>
+  <div class="card {'fail' if result.errors else 'ok'}"><div class="num">{len(result.errors)}</div><div class="lbl">{tr('Fehler')}</div></div>
 </div>"""
 
     category_rows = []
@@ -216,33 +245,37 @@ def rescue_report_html(result: RescueResult, hardware: HardwareReport | None = N
         status = stats.get("status", "")
         category_rows.append(
             "<tr>"
-            f"<td>{_esc(label)}<div class=\"small\">{_esc(key)}</div></td>"
+            f"<td>{_esc(tr(label))}<div class=\"small\">{_esc(key)}</div></td>"
             f"<td class=\"num\">{int(stats.get('files', 0))}</td>"
             f"<td class=\"num\">{human_size(int(stats.get('bytes', 0)))}</td>"
             f"<td class=\"num\">{int(stats.get('skipped', 0))}</td>"
             f"<td class=\"num\">{int(stats.get('errors', 0))}</td>"
-            f"<td>{_esc(status)}</td>"
+            f"<td>{_esc(tr(status))}</td>"
             "</tr>"
         )
     if not category_rows:
-        category_rows.append('<tr><td colspan="6">Keine Kategorien ausgewählt oder keine Daten gefunden.</td></tr>')
+        category_rows.append(
+            f'<tr><td colspan="6">{tr("Keine Kategorien ausgewählt oder keine Daten gefunden.")}</td></tr>'
+        )
 
     export_rows = []
     for key, path in result.exports.items():
-        label = {
-            "sms": "SMS / MMS",
-            "contacts": "Kontakte",
-            "calllog": "Anrufliste",
-            "apps": "App-Liste",
-        }.get(key, key)
+        label = tr(
+            {
+                "sms": "SMS / MMS",
+                "contacts": "Kontakte",
+                "calllog": "Anrufliste",
+                "apps": "App-Liste",
+            }.get(key, key)
+        )
         href = _relative(path, result.dest) if result.dest else Path(path).name
         export_rows.append(f'<tr><td>{_esc(label)}</td><td><a href="{_esc(href)}">{_esc(Path(path).name)}</a></td></tr>')
     exports_html = (
-        "<table><thead><tr><th>Export</th><th>Datei</th></tr></thead><tbody>"
+        "<table><thead><tr><th>" + tr("Export") + "</th><th>" + tr("Datei") + "</th></tr></thead><tbody>"
         + "".join(export_rows)
         + "</tbody></table>"
         if export_rows
-        else '<div class="note">Es wurden keine SMS-, Kontakt- oder Anruflisten exportiert.</div>'
+        else f'<div class="note">{tr("Es wurden keine SMS-, Kontakt- oder Anruflisten exportiert.")}</div>'
     )
 
     error_html = ""
@@ -253,15 +286,20 @@ def rescue_report_html(result: RescueResult, hardware: HardwareReport | None = N
             f"<td>{_esc(error.get('error', ''))}</td></tr>"
             for error in shown
         )
+        more_text = tr(
+            "Es werden die ersten {shown} von {total} Fehlern angezeigt. "
+            "Vollständige Liste: <code>errors.log</code>.",
+            shown=len(shown),
+            total=len(result.errors),
+        )
         more = (
-            f"<p class=\"small\">Es werden die ersten {len(shown)} von {len(result.errors)} Fehlern angezeigt. "
-            f"Vollständige Liste: <code>errors.log</code>.</p>"
+            f"<p class=\"small\">{more_text}</p>"
             if len(result.errors) > len(shown)
             else ""
         )
         error_html = f"""
-<h2>Nicht gesicherte Dateien</h2>
-<table><thead><tr><th>Bereich</th><th>Pfad</th><th>Fehler</th></tr></thead><tbody>{rows}</tbody></table>
+<h2>{tr('Nicht gesicherte Dateien')}</h2>
+<table><thead><tr><th>{tr('Bereich')}</th><th>{tr('Pfad')}</th><th>{tr('Fehler')}</th></tr></thead><tbody>{rows}</tbody></table>
 {more}
 """
 
@@ -269,44 +307,77 @@ def rescue_report_html(result: RescueResult, hardware: HardwareReport | None = N
     if hardware:
         hardware_html = f"""
 <div class="note">
-  <strong>Hardware-Check</strong>
-  <p>Gerät: {_esc(hardware.model)} · Ergebnis: <b>{_esc(hardware.verdict)}</b></p>
-  <p><a href="reports/hardware.html">Zum vollständigen Hardware-Bericht</a></p>
+  <strong>{tr('Hardware-Check')}</strong>
+  <p>{tr('Gerät: {model} · Ergebnis: <b>{verdict}</b>', model=_esc(hardware.model), verdict=_esc(hardware.verdict))}</p>
+  <p><a href="reports/hardware.html">{tr('Zum vollständigen Hardware-Bericht')}</a></p>
 </div>"""
 
-    notes = """
+    note_all_readonly = tr(
+        "Alle Zugriffe erfolgten lesend. Auf dem Gerät wurden keine Daten verändert oder gelöscht."
+    )
+    note_manifest = tr(
+        "<code>manifest.jsonl</code> enthält jede gesicherte Datei inklusive Größe und optional "
+        "SHA-256-Prüfsumme."
+    )
+    note_whatsapp = tr(
+        "Bei WhatsApp ist die Datenbank <code>msgstore.db.crypt*</code> ohne den zugehörigen "
+        "Schlüssel aus den App-Daten (in der Regel nur mit Root) nicht entschlüsselbar. "
+        "Die Medien bleiben nutzbar."
+    )
+    note_android11 = tr(
+        "Ab Android 11 sind <code>Android/data</code> und einige App-Ordner für ADB stark "
+        "eingeschränkt. Fehlende Dateien sind oft kein Defekt, sondern eine Systembeschränkung."
+    )
+    note_display_help = tr(
+        "Bei einem defekten Display hilft <b>scrcpy</b> zur Fernsteuerung; bei defektem Touch "
+        "können Eingaben über die Werkzeuge der App injiziert werden."
+    )
+
+    notes = f"""
 <div class="note">
-  <strong>Gut zu wissen</strong>
+  <strong>{tr('Gut zu wissen')}</strong>
   <ul>
-    <li>Alle Zugriffe erfolgten lesend. Auf dem Gerät wurden keine Daten verändert oder gelöscht.</li>
-    <li><code>manifest.jsonl</code> enthält jede gesicherte Datei inklusive Größe und optional SHA-256-Prüfsumme.</li>
-    <li>Bei WhatsApp ist die Datenbank <code>msgstore.db.crypt*</code> ohne den zugehörigen Schlüssel aus
-        den App-Daten (in der Regel nur mit Root) nicht entschlüsselbar. Die Medien bleiben nutzbar.</li>
-    <li>Ab Android 11 sind <code>Android/data</code> und einige App-Ordner für ADB stark eingeschränkt.
-        Fehlende Dateien sind oft kein Defekt, sondern eine Systembeschränkung.</li>
-    <li>Bei einem defekten Display hilft <b>scrcpy</b> zur Fernsteuerung; bei defektem Touch können
-        Eingaben über die Werkzeuge der App injiziert werden.</li>
+    <li>{note_all_readonly}</li>
+    <li>{note_manifest}</li>
+    <li>{note_whatsapp}</li>
+    <li>{note_android11}</li>
+    <li>{note_display_help}</li>
   </ul>
 </div>"""
+
+    meta_dest = tr(
+        "Ziel: <code>{dest}</code> · Dauer: {duration}",
+        dest=_esc(dest_name),
+        duration=_esc(_duration(result.started, result.finished)),
+    )
+    badge_text = (
+        tr("Abgebrochen – Teilsicherung")
+        if result.stopped
+        else (tr("Mit Hinweisen") if result.errors else tr("Erfolgreich"))
+    )
+    rescue_head = (
+        f"<thead><tr><th>{tr('Bereich')}</th><th>{tr('Dateien')}</th><th>{tr('Größe')}</th>"
+        f"<th>{tr('Übersprungen')}</th><th>{tr('Fehler')}</th><th>{tr('Status')}</th></tr></thead>"
+    )
 
     body = f"""
 <section class="hero">
   <h1>{_esc(status_text)}</h1>
-  <div class="meta">{_esc(result.device.get('model', 'Android-Gerät'))} · Android {_esc(result.device.get('android', '?'))}
+  <div class="meta">{_esc(result.device.get('model', tr('Android-Gerät')))} · Android {_esc(result.device.get('android', '?'))}
     · ADB {_esc(result.device.get('adb_serial', ''))}</div>
-  <div class="meta">Ziel: <code>{_esc(dest_name)}</code> · Dauer: {_esc(_duration(result.started, result.finished))}</div>
-  <div class="badge {badge}">{'Abgebrochen – Teilsicherung' if result.stopped else ('Mit Hinweisen' if result.errors else 'Erfolgreich')}</div>
+  <div class="meta">{meta_dest}</div>
+  <div class="badge {badge}">{badge_text}</div>
 </section>
 {cards}
 {hardware_html}
-<h2>Gesicherte Bereiche</h2>
+<h2>{tr('Gesicherte Bereiche')}</h2>
 <table>
-  <thead><tr><th>Bereich</th><th>Dateien</th><th>Größe</th><th>Übersprungen</th><th>Fehler</th><th>Status</th></tr></thead>
+  {rescue_head}
   <tbody>{''.join(category_rows)}</tbody>
 </table>
-<h2>Exporte (SMS, Kontakte, Anrufe, Apps)</h2>
+<h2>{tr('Exporte (SMS, Kontakte, Anrufe, Apps)')}</h2>
 {exports_html}
 {error_html}
 {notes}
 """
-    return _page("Datenrettungsbericht", "Sicherung & Export · lesend über ADB", body)
+    return _page(tr("Datenrettungsbericht"), tr("Sicherung & Export · lesend über ADB"), body)

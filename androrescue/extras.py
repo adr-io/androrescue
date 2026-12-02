@@ -22,6 +22,7 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .i18n import tr
 from .util import data_dir, is_linux, is_windows, which
 
 # ---------------------------------------------------------------------------
@@ -294,16 +295,16 @@ def tool_rows(adb_path: str | None = None) -> list[tuple[ExternalTool, str | Non
 
 
 def external_tools_text(adb_path: str | None = None) -> str:
-    lines = ["Externe Werkzeuge", "=" * 60]
+    lines = [tr("Externe Werkzeuge"), "=" * 60]
     for tool, path in tool_rows(adb_path):
         marker = "✓" if path else "–"
-        risk = {"safe": "", "advanced": " [erweitert]", "risky": " [riskant]"}.get(tool.risk, "")
-        status = path or "nicht gefunden"
+        risk = {"safe": "", "advanced": tr(" [erweitert]"), "risky": tr(" [riskant]")}.get(tool.risk, "")
+        status = path or tr("nicht gefunden")
         lines.append(f"{marker} {tool.name}{risk}")
-        lines.append(f"    {tool.purpose}")
-        lines.append(f"    Status: {status}")
+        lines.append(f"    {tr(tool.purpose)}")
+        lines.append("    " + tr("Status: {status}", status=status))
         if tool.note:
-            lines.append(f"    Hinweis: {tool.note}")
+            lines.append("    " + tr("Hinweis: {note}", note=tr(tool.note)))
         lines.append(f"    {tool.url}")
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
@@ -394,7 +395,7 @@ def fastboot_getvars(
 
 def fastboot_info_text(variables: dict[str, str]) -> str:
     if not variables:
-        return "Keine Fastboot-Variablen gelesen."
+        return tr("Keine Fastboot-Variablen gelesen.")
     lines = []
     for key in sorted(variables):
         lines.append(f"{key}: {variables[key]}")
@@ -612,10 +613,10 @@ def usb_report_text(diagnostic: dict) -> str:
     adb_devices = diagnostic.get("adb_devices") or []
     android_devices = [device for device in devices if device.android]
     lines = [
-        "USB-Diagnose",
+        tr("USB-Diagnose"),
         "=" * 60,
-        f"Plattform: {diagnostic.get('platform', sys.platform)}",
-        f"USB-Geräte gesamt: {len(devices)}",
+        tr("Plattform: {platform}", platform=diagnostic.get("platform", sys.platform)),
+        tr("USB-Geräte gesamt: {n}", n=len(devices)),
         "",
     ]
     if devices:
@@ -625,13 +626,13 @@ def usb_report_text(diagnostic: dict) -> str:
                 f"  · {device.location:<8} {device.vid_pid:<9} {device.label} {marker}".rstrip()
             )
             if device.serial:
-                lines.append(f"      Seriennummer: {device.serial}")
+                lines.append("      " + tr("Seriennummer: {serial}", serial=device.serial))
             if device.interfaces:
                 lines.append(f"      Interfaces:  {', '.join(device.interfaces)}")
     else:
-        lines.append("  (keine USB-Geräte gelesen)")
+        lines.append("  " + tr("(keine USB-Geräte gelesen)"))
     lines.append("")
-    lines.append("ADB-Status")
+    lines.append(tr("ADB-Status"))
     lines.append("-" * 60)
     if adb_devices:
         for device in adb_devices:
@@ -640,53 +641,67 @@ def usb_report_text(diagnostic: dict) -> str:
             model = getattr(device, "display_model", "")
             lines.append(f"  · {serial}: {state}" + (f" · {model}" if model else ""))
     else:
-        lines.append("  (kein Gerät über ADB erreichbar)")
+        lines.append("  " + tr("(kein Gerät über ADB erreichbar)"))
     if diagnostic.get("adb_error"):
-        lines.append(f"  Fehler: {diagnostic['adb_error']}")
+        lines.append("  " + tr("Fehler: {error}", error=diagnostic["adb_error"]))
     lines.append("")
     if diagnostic.get("udev_rule") is not None:
-        lines.append("Linux-Rechte")
+        lines.append(tr("Linux-Rechte"))
         lines.append("-" * 60)
         lines.append(
-            "  udev-Regel: "
-            + ("installiert" if diagnostic.get("udev_rule") else "nicht gefunden")
+            "  "
+            + tr(
+                "udev-Regel: {state}",
+                state=tr("installiert") if diagnostic.get("udev_rule") else tr("nicht gefunden"),
+            )
         )
         plugdev = diagnostic.get("plugdev")
         lines.append(
-            "  Benutzer in plugdev: "
-            + ("ja" if plugdev else "nein" if plugdev is False else "unbekannt")
+            "  "
+            + tr(
+                "Benutzer in plugdev: {state}",
+                state=tr("ja") if plugdev else tr("nein") if plugdev is False else tr("unbekannt"),
+            )
         )
         if not diagnostic.get("udev_rule") or diagnostic.get("plugdev") is False:
             lines.append("  → sudo cp packaging/99-androrescue.rules /etc/udev/rules.d/")
             lines.append("    sudo udevadm control --reload-rules && sudo udevadm trigger")
         lines.append("")
-    lines.append("Hinweise")
+    lines.append(tr("Hinweise"))
     lines.append("-" * 60)
     if not devices:
-        lines.append("  Kein USB-Gerät sichtbar: Datenkabel (kein Nur-Ladekabel), anderen Port")
-        lines.append("  und USB-Modus „Dateiübertragung“ prüfen. Bei Dock/Hub direkt am Rechner testen.")
+        lines.append("  " + tr("Kein USB-Gerät sichtbar: Datenkabel (kein Nur-Ladekabel), anderen Port"))
+        lines.append(
+            "  " + tr("und USB-Modus „Dateiübertragung“ prüfen. Bei Dock/Hub direkt am Rechner testen.")
+        )
     elif not android_devices:
-        lines.append("  Es ist kein bekanntes Android-Gerät am USB-Bus sichtbar.")
-        lines.append("  Kabel/Port wechseln, Telefon entsperren und USB-Modus umstellen.")
+        lines.append("  " + tr("Es ist kein bekanntes Android-Gerät am USB-Bus sichtbar."))
+        lines.append("  " + tr("Kabel/Port wechseln, Telefon entsperren und USB-Modus umstellen."))
         unknown = [d for d in devices if d.vid_pid and not d.android]
         if unknown:
-            lines.append("  Falls ein Telefon dabei ist: Vendor-ID in packaging/99-androrescue.rules ergänzen:")
+            lines.append(
+                "  " + tr("Falls ein Telefon dabei ist: Vendor-ID in packaging/99-androrescue.rules ergänzen:")
+            )
             for device in unknown:
                 lines.append(f"    {device.vid_pid}  ({device.label})")
     elif not adb_devices:
-        lines.append("  Android-Gerät am USB, aber nicht über ADB erreichbar.")
-        lines.append("  → USB-Debugging in den Entwickleroptionen einschalten.")
-        lines.append("  → Am Telefon „USB-Debugging zulassen“ bestätigen.")
-        lines.append("  → Bei defektem Display: USB-Tastatur/Maus per OTG oder scrcpy --otg.")
+        lines.append("  " + tr("Android-Gerät am USB, aber nicht über ADB erreichbar."))
+        lines.append("  " + tr("→ USB-Debugging in den Entwickleroptionen einschalten."))
+        lines.append("  " + tr("→ Am Telefon „USB-Debugging zulassen“ bestätigen."))
+        lines.append("  " + tr("→ Bei defektem Display: USB-Tastatur/Maus per OTG oder scrcpy --otg."))
     else:
         unauthorized = [
             getattr(device, "state", "") == "unauthorized" for device in adb_devices
         ]
         if any(unauthorized):
-            lines.append("  Gerät ist nicht autorisiert: Dialog am Telefon bestätigen.")
-            lines.append("  Bei schwarzem Display hilft eine OTG-Tastatur (Tab/Enter) oder scrcpy --otg.")
+            lines.append("  " + tr("Gerät ist nicht autorisiert: Dialog am Telefon bestätigen."))
+            lines.append(
+                "  " + tr("Bei schwarzem Display hilft eine OTG-Tastatur (Tab/Enter) oder scrcpy --otg.")
+            )
         else:
-            lines.append("  Gerät ist über ADB erreichbar. Hardware-Check und Datenrettung können starten.")
+            lines.append(
+                "  " + tr("Gerät ist über ADB erreichbar. Hardware-Check und Datenrettung können starten.")
+            )
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -737,18 +752,20 @@ def mtp_status_text() -> str:
     """Kurzer Status für die Oberfläche: eingebunden, bereit oder nur Diagnose."""
     mounts = gvfs_mtp_mounts()
     if mounts:
-        return f"Eingebunden: {mounts[0]}"
+        return tr("Eingebunden: {target}", target=mounts[0])
     if mtp_mount_backends():
-        return "Bereit zum Einbinden – Telefon entsperren und USB-Modus „Dateiübertragung“ wählen."
+        return tr("Bereit zum Einbinden – Telefon entsperren und USB-Modus „Dateiübertragung“ wählen.")
     if mtp_backends():
-        return "Nur Diagnose verfügbar – für Dateizugriff simple-mtpfs oder jmtpfs installieren."
-    return "Kein MTP-Werkzeug gefunden – simple-mtpfs oder jmtpfs installieren."
+        return tr("Nur Diagnose verfügbar – für Dateizugriff simple-mtpfs oder jmtpfs installieren.")
+    return tr("Kein MTP-Werkzeug gefunden – simple-mtpfs oder jmtpfs installieren.")
 
 
 def mount_mtp(backend: str, mountpoint: str | Path, timeout: float = 60.0) -> str:
     path = find_external(backend) if backend in MTP_MOUNTABLE else None
     if not path:
-        raise RuntimeError(f"Zum Einbinden geeignetes MTP-Werkzeug „{backend}“ wurde nicht gefunden.")
+        raise RuntimeError(
+            tr("Zum Einbinden geeignetes MTP-Werkzeug „{backend}“ wurde nicht gefunden.", backend=backend)
+        )
     target = Path(mountpoint).expanduser()
     target.mkdir(parents=True, exist_ok=True)
     if backend in {"simple-mtpfs", "jmtpfs"}:
@@ -756,12 +773,14 @@ def mount_mtp(backend: str, mountpoint: str | Path, timeout: float = 60.0) -> st
     elif backend == "aft":
         args = [path, "mount", str(target)]
     else:
-        raise RuntimeError(f"Einbinden mit „{backend}“ wird nicht unterstützt.")
+        raise RuntimeError(tr("Einbinden mit „{backend}“ wird nicht unterstützt.", backend=backend))
     result = _run_capture(args, timeout=timeout)
     output = ((result.stdout or "") + "\n" + (result.stderr or "")).strip()
     if result.returncode != 0:
-        raise RuntimeError(output or f"{backend} ist mit Fehlercode {result.returncode} beendet.")
-    return output or f"Eingebunden: {target}"
+        raise RuntimeError(
+            output or tr("{backend} ist mit Fehlercode {code} beendet.", backend=backend, code=result.returncode)
+        )
+    return output or tr("Eingebunden: {target}", target=target)
 
 
 def unmount_mtp(mountpoint: str | Path, timeout: float = 30.0) -> str:
@@ -779,9 +798,9 @@ def unmount_mtp(mountpoint: str | Path, timeout: float = 30.0) -> str:
             errors.append(str(exc))
             continue
         if result.returncode == 0:
-            return f"Ausgehängt: {target}"
+            return tr("Ausgehängt: {target}", target=target)
         errors.append(((result.stderr or "") + (result.stdout or "")).strip())
-    raise RuntimeError("; ".join(filter(None, errors)) or "Auswerfen fehlgeschlagen.")
+    raise RuntimeError("; ".join(filter(None, errors)) or tr("Auswerfen fehlgeschlagen."))
 
 
 # ---------------------------------------------------------------------------
@@ -866,7 +885,7 @@ def _fallback_scrcpy_asset(system: str, machine: str) -> dict:
         arch = "aarch64" if machine in {"aarch64", "arm64"} else "x86_64"
         name = f"scrcpy-macos-{arch}-{version}.tar.gz"
     else:
-        raise RuntimeError("Für dieses Betriebssystem ist scrcpy nicht verfügbar.")
+        raise RuntimeError(tr("Für dieses Betriebssystem ist scrcpy nicht verfügbar."))
     return {
         "name": name,
         "browser_download_url": f"https://github.com/Genymobile/scrcpy/releases/download/{version}/{name}",
@@ -881,7 +900,7 @@ def _safe_extract_tar(archive: Path, target: Path) -> None:
             for member in bundle.getmembers():
                 destination = (target / member.name).resolve()
                 if not str(destination).startswith(str(target.resolve())):
-                    raise RuntimeError("Unsicheres Archivmitglied in scrcpy-Archiv.")
+                    raise RuntimeError(tr("Unsicheres Archivmitglied in scrcpy-Archiv."))
             bundle.extractall(target)
 
 
@@ -890,7 +909,7 @@ def _safe_extract_zip(archive: Path, target: Path) -> None:
         for member in bundle.namelist():
             destination = (target / member).resolve()
             if not str(destination).startswith(str(target.resolve())):
-                raise RuntimeError("Unsicheres Archivmitglied in scrcpy-Archiv.")
+                raise RuntimeError(tr("Unsicheres Archivmitglied in scrcpy-Archiv."))
         bundle.extractall(target)
 
 
@@ -911,7 +930,7 @@ def download_scrcpy(progress=None, timeout: float = 60.0) -> Path:
     url = str(asset.get("browser_download_url") or "")
     name = str(asset.get("name") or Path(url).name)
     if not url:
-        raise RuntimeError("Kein scrcpy-Download gefunden.")
+        raise RuntimeError(tr("Kein scrcpy-Download gefunden."))
 
     downloads = data_dir() / "downloads"
     downloads.mkdir(parents=True, exist_ok=True)
@@ -940,7 +959,10 @@ def download_scrcpy(progress=None, timeout: float = 60.0) -> Path:
         except OSError:
             pass
         raise RuntimeError(
-            f"scrcpy-Download fehlgeschlagen: {exc}. Bitte Internetverbindung prüfen."
+            tr(
+                "scrcpy-Download fehlgeschlagen: {exc}. Bitte Internetverbindung prüfen.",
+                exc=exc,
+            )
         ) from exc
     os.replace(temp_archive, archive)
 
@@ -960,7 +982,7 @@ def download_scrcpy(progress=None, timeout: float = 60.0) -> Path:
             None,
         )
         if not found:
-            raise RuntimeError("scrcpy wurde im Archiv nicht gefunden.")
+            raise RuntimeError(tr("scrcpy wurde im Archiv nicht gefunden."))
         target_root = data_dir() / "scrcpy"
         target_root.mkdir(parents=True, exist_ok=True)
         destination = target_root / found.parent.name
@@ -1007,5 +1029,5 @@ def screenrecord_remote_name() -> str:
 
 def short_path(path: str | None) -> str:
     if not path:
-        return "nicht gefunden"
+        return tr("nicht gefunden")
     return path

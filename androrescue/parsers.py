@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from .i18n import tr
+
 STATE_LABELS = {
     "device": "Verbunden",
     "unauthorized": "Nicht autorisiert",
@@ -36,11 +38,11 @@ class DeviceEntry:
 
     @property
     def state_de(self) -> str:
-        return STATE_LABELS.get(self.state, self.state)
+        return tr(STATE_LABELS.get(self.state, self.state))
 
     @property
     def display_model(self) -> str:
-        name = self.model or self.device or self.product or "Android-Gerät"
+        name = self.model or self.device or self.product or tr("Android-Gerät")
         return name.replace("_", " ").strip()
 
     @property
@@ -362,9 +364,9 @@ def battery_health_label(code: str | int | None) -> str:
         7: "Zu kalt",
     }
     try:
-        return mapping.get(int(str(code)), f"Code {code}")
+        return tr(mapping.get(int(str(code)), f"Code {code}"))
     except (TypeError, ValueError):
-        return "Unbekannt"
+        return tr("Unbekannt")
 
 
 def battery_status_label(code: str | int | None) -> str:
@@ -378,9 +380,9 @@ def battery_status_label(code: str | int | None) -> str:
         7: "Wird geladen (Wireless)",
     }
     try:
-        return mapping.get(int(str(code)), f"Code {code}")
+        return tr(mapping.get(int(str(code)), f"Code {code}"))
     except (TypeError, ValueError):
-        return "Unbekannt"
+        return tr("Unbekannt")
 
 
 def call_type_label(value: str | int | None) -> str:
@@ -394,7 +396,7 @@ def call_type_label(value: str | int | None) -> str:
         7: "Entgangen",
     }
     try:
-        return mapping.get(int(str(value)), str(value))
+        return tr(mapping.get(int(str(value)), str(value)))
     except (TypeError, ValueError):
         return str(value)
 
@@ -409,6 +411,6 @@ def sms_type_label(value: str | int | None) -> str:
         6: "Warteschlange",
     }
     try:
-        return mapping.get(int(str(value)), str(value))
+        return tr(mapping.get(int(str(value)), str(value)))
     except (TypeError, ValueError):
         return str(value)
