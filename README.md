@@ -334,6 +334,29 @@ release/
 - Nur Geräte auswerten, für die eine ausdrückliche Berechtigung vorliegt.
 - Keine Gewähr für Datenverlust oder Geräteschäden. Nutzung auf eigene Verantwortung.
 
+## Rechtliches
+
+- **Open Source:** AndroRescue steht unter der MIT-Lizenz. Nutzung, Weitergabe und
+  kommerzielle Verwendung sind erlaubt, solange Lizenz- und Copyright-Hinweis erhalten
+  bleiben. Es gibt keine Gewährleistung.
+- **Nutzung:** Nur an eigenen Geräten oder mit ausdrücklicher Erlaubnis der Eigentümerin
+  bzw. des Eigentümers. Unbefugter Zugriff auf fremde Daten kann strafbar sein
+  (in Deutschland u. a. § 202a StGB).
+- **Keine Umgehung:** Das Tool umgeht keine PIN, keine Verschlüsselung und keine
+  Bildschirmsperre. ADB muss am Gerät autorisiert sein; der OTG-Modus wirkt nur als
+  USB-Tastatur/Maus. Es wird nichts geflasht oder gerootet.
+- **Personenbezogene Daten:** Sicherungen können sensible Daten enthalten. Bei fremden
+  Daten gelten Datenschutzpflichten (z. B. DSGVO): Rechtsgrundlage, Vertraulichkeit,
+  sichere Aufbewahrung und Löschung.
+- **Fremdkomponenten:** adb/Platform-Tools (Google) und scrcpy (Genymobile) werden nicht
+  mitgeliefert, sondern nur erkannt oder auf Wunsch von der offiziellen Quelle geladen.
+  Es gelten deren Lizenzen. Android, Samsung, WhatsApp usw. sind Marken der jeweiligen
+  Inhaber; AndroRescue steht in keiner Verbindung zu ihnen.
+- **Kein forensisches Werkzeug:** Für gerichtliche oder behördliche Nutzung sind
+  zertifizierte Werkzeuge und eine dokumentierte Beweiskette nötig.
+- **Keine Rechtsberatung:** Für kommerzielle Nutzung oder Weitergabe im EU-Raum sollten
+  Produkthaftungs-, Datenschutz- und ggf. CRA-Pflichten rechtlich geprüft werden.
+
 ## Fehlerbehebung
 
 | Problem | Lösung |

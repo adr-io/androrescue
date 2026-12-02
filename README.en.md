@@ -333,6 +333,29 @@ assistant wrote and reviewed code, documentation and builds.
 - Only examine devices for which you have explicit permission.
 - No warranty for data loss or device damage. Use at your own risk.
 
+## Legal
+
+- **Open source:** AndroRescue is released under the MIT License. Use, redistribution and
+  commercial use are permitted as long as the license and copyright notice are retained.
+  There is no warranty.
+- **Use:** Only on your own devices or with the explicit permission of the owner.
+  Unauthorized access to other people's data may be a criminal offence (in Germany,
+  among others, § 202a StGB).
+- **No bypass:** The tool does not bypass a PIN, encryption or screen lock. ADB must be
+  authorized on the device; OTG mode only acts as a USB keyboard/mouse. Nothing is
+  flashed or rooted.
+- **Personal data:** Backups may contain sensitive data. If you handle other people's
+  data, data protection obligations apply (e.g. GDPR): legal basis, confidentiality,
+  secure storage and deletion.
+- **Third-party components:** adb/Platform-Tools (Google) and scrcpy (Genymobile) are not
+  bundled; they are only detected or downloaded from the official source on request.
+  Their licenses apply. Android, Samsung, WhatsApp etc. are trademarks of their
+  respective owners; AndroRescue is not affiliated with them.
+- **Not a forensic tool:** Judicial or official use requires certified tools and a
+  documented chain of custody.
+- **Not legal advice:** For commercial use or distribution in the EU, product liability,
+  data protection and possibly CRA obligations should be reviewed by a lawyer.
+
 ## Troubleshooting
 
 | Problem | Solution |
