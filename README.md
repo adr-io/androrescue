@@ -1,6 +1,6 @@
 # AndroRescue
 
-[![Build](https://github.com/vgw96s56qq-bit/androrescue/actions/workflows/build.yml/badge.svg)](https://github.com/vgw96s56qq-bit/androrescue/actions/workflows/build.yml)
+[![Build](https://github.com/adr-io/androrescue/actions/workflows/build.yml/badge.svg)](https://github.com/adr-io/androrescue/actions/workflows/build.yml)
 
 **Android-Datenrettung & Hardware-Check über ADB – für defekte Geräte.**
 
