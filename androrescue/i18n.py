@@ -34,11 +34,11 @@ def set_language(code: str) -> None:
     _lang = code if code in LANGS else DEFAULT_LANG
 
 
-def tr(text: str, **kwargs: object) -> str:
-    """Übersetzt ``text`` (deutscher Quelltext) in die aktive Sprache."""
-    result = text
+def tr(message: str, **kwargs: object) -> str:
+    """Übersetzt ``message`` (deutscher Quelltext) in die aktive Sprache."""
+    result = message
     if _lang == "en":
-        result = EN.get(text, text)
+        result = EN.get(message, message)
     if kwargs:
         try:
             result = result.format(**kwargs)
@@ -276,6 +276,7 @@ EN: dict[str, str] = {
     "Hardware-Check: {verdict}": "Hardware check: {verdict}",
     "Hinweis": "Warning",
     "Hinweise": "Warnings",
+    "Infos": "Info",
     "Info": "Info",
     "Hardware-Check fertig:": "Hardware check finished:",
     "Hardware-Check fehlgeschlagen": "Hardware check failed",

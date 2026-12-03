@@ -13,9 +13,10 @@ mehr von einem Android-Gerät zu sichern, wenn Display, Touchscreen oder USB-Buc
 nicht mehr zuverlässig funktionieren. Gleichzeitig prüft die App Akku, Speicher, Sensoren
 und Systemzustand und erstellt lesbare HTML-/JSON-Berichte.
 
-Die Oberfläche ist zweisprachig (Deutsch/English) – umschaltbar unten in der
-Statusleiste. Alle Gerätezugriffe erfolgen **lesend** über die Android Debug Bridge
-(adb). Es werden keine Daten auf dem Telefon verändert oder gelöscht.
+Die Oberfläche ist zweisprachig (Deutsch/English) – umschaltbar unten rechts in der
+Statusleiste über die beiden Flaggen-Schaltflächen. Alle Gerätezugriffe erfolgen
+**lesend** über die Android Debug Bridge (adb). Es werden keine Daten auf dem Telefon
+verändert oder gelöscht.
 
 ![AndroRescue Logo](assets/androrescue.png)
 
@@ -73,9 +74,10 @@ Statusleiste. Alle Gerätezugriffe erfolgen **lesend** über die Android Debug B
 - **WLAN-ADB:** Verbinden und Pairing (Android 11+), falls die USB-Buchse defekt ist.
 - **Berichte:** eigenständige HTML-Dateien (ohne Internetverbindung lesbar) und JSON
   für die Weiterverarbeitung.
-- **Zweisprachig (DE/EN):** unten in der Statusleiste lässt sich die Sprache
-  jederzeit zwischen Deutsch und English umstellen. Die Wahl wird gespeichert;
-  das Fenster baut sich sofort in der gewählten Sprache neu auf.
+- **Zweisprachig (DE/EN):** unten rechts in der Statusleiste lässt sich die Sprache
+  jederzeit über die Flaggen-Schaltflächen (Deutsch/English) umstellen. Die aktive
+  Sprache ist grün hervorgehoben; die Wahl wird gespeichert und das Fenster baut sich
+  sofort in der gewählten Sprache neu auf.
 
 ## Voraussetzungen
 
@@ -106,19 +108,19 @@ in der App herunter (Einstellungen → „ADB einrichten“). Die Tools stammen 
 **Linux-AppImage**
 
 ```bash
-chmod +x AndroRescue-1.0.0-x86_64.AppImage
-./AndroRescue-1.0.0-x86_64.AppImage
+chmod +x AndroRescue-1.1.1-x86_64.AppImage
+./AndroRescue-1.1.1-x86_64.AppImage
 ```
 
 Falls FUSE fehlt (z. B. in Containern):
 
 ```bash
-./AndroRescue-1.0.0-x86_64.AppImage --appimage-extract-and-run
+./AndroRescue-1.1.1-x86_64.AppImage --appimage-extract-and-run
 ```
 
 **Windows**
 
-`AndroRescue-1.0.0-windows-x64.zip` entpacken und `AndroRescue.exe` starten.
+`AndroRescue-1.1.1-windows-x64.zip` entpacken und `AndroRescue.exe` starten.
 Die App ist eine einzelne Datei; `AndroRescue-CLI.exe` ist die Konsolenvariante für
 Skripte. SmartScreen ggf. über „Weitere Informationen → Trotzdem ausführen“ bestätigen
 (die EXE ist nicht signiert).
@@ -307,7 +309,7 @@ python3 -m pip install --user pyinstaller pytest
 ```
 
 Das Skript führt die Tests aus, baut mit PyInstaller, erstellt das AppDir und lädt bei
-Bedarf `appimagetool` herunter. Ergebnis: `dist/AndroRescue-1.0.0-x86_64.AppImage`.
+Bedarf `appimagetool` herunter. Ergebnis: `dist/AndroRescue-1.1.1-x86_64.AppImage`.
 
 ### Windows-EXE bauen
 
@@ -328,10 +330,10 @@ Nach dem Build liegen alle Weitergabe-Dateien samt Prüfsummen im Ordner `releas
 
 ```
 release/
-├── AndroRescue-1.0.0-x86_64.AppImage
+├── AndroRescue-1.1.1-x86_64.AppImage
 ├── AndroRescue.exe
 ├── AndroRescue-CLI.exe
-├── AndroRescue-1.0.0-windows-x64.zip
+├── AndroRescue-1.1.1-windows-x64.zip
 ├── SHA256SUMS.txt
 ├── LIESMICH.txt
 ├── README.md

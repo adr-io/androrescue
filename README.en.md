@@ -9,9 +9,9 @@ more from an Android device when the display, touchscreen or USB port no longer 
 reliably. At the same time, the app checks battery, storage, sensors and system health and
 creates readable HTML/JSON reports.
 
-The user interface is bilingual (German/English) – switchable in the status bar at the
-bottom. All device access is **read-only** via the Android Debug Bridge (adb). No data on
-the phone is modified or deleted.
+The user interface is bilingual (German/English) – switchable at the bottom right of the
+status bar using the two flag buttons. All device access is **read-only** via the Android
+Debug Bridge (adb). No data on the phone is modified or deleted.
 
 ![AndroRescue Logo](assets/androrescue.png)
 
@@ -69,8 +69,9 @@ the phone is modified or deleted.
 - **Reports:** standalone HTML files (readable without an internet connection) and JSON
   for further processing.
 - **Bilingual (DE/EN):** switch the language between German and English at any time
-  using the selector at the bottom of the status bar. The choice is saved and the
-  window rebuilds immediately in the selected language.
+  using the flag buttons (Deutsch/English) at the bottom right of the status bar. The
+  active language is highlighted in green; the choice is saved and the window rebuilds
+  immediately in the selected language.
 
 ## Requirements
 
@@ -101,19 +102,19 @@ request (Settings → “Set up ADB”). The tools are provided by Google:
 **Linux AppImage**
 
 ```bash
-chmod +x AndroRescue-1.0.0-x86_64.AppImage
-./AndroRescue-1.0.0-x86_64.AppImage
+chmod +x AndroRescue-1.1.1-x86_64.AppImage
+./AndroRescue-1.1.1-x86_64.AppImage
 ```
 
 If FUSE is missing (e.g. in containers):
 
 ```bash
-./AndroRescue-1.0.0-x86_64.AppImage --appimage-extract-and-run
+./AndroRescue-1.1.1-x86_64.AppImage --appimage-extract-and-run
 ```
 
 **Windows**
 
-Extract `AndroRescue-1.0.0-windows-x64.zip` and start `AndroRescue.exe`.
+Extract `AndroRescue-1.1.1-windows-x64.zip` and start `AndroRescue.exe`.
 The app is a single file; `AndroRescue-CLI.exe` is the console variant for scripts.
 If SmartScreen appears, confirm via “More info → Run anyway” (the EXE is not signed).
 
@@ -302,7 +303,7 @@ python3 -m pip install --user pyinstaller pytest
 ```
 
 The script runs the tests, builds with PyInstaller, creates the AppDir and downloads
-`appimagetool` if needed. Result: `dist/AndroRescue-1.0.0-x86_64.AppImage`.
+`appimagetool` if needed. Result: `dist/AndroRescue-1.1.1-x86_64.AppImage`.
 
 ### Building the Windows EXE
 
@@ -323,10 +324,10 @@ After the build, all distribution files including checksums are in the `release/
 
 ```
 release/
-├── AndroRescue-1.0.0-x86_64.AppImage
+├── AndroRescue-1.1.1-x86_64.AppImage
 ├── AndroRescue.exe
 ├── AndroRescue-CLI.exe
-├── AndroRescue-1.0.0-windows-x64.zip
+├── AndroRescue-1.1.1-windows-x64.zip
 ├── SHA256SUMS.txt
 ├── LIESMICH.txt
 ├── README.md

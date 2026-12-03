@@ -94,6 +94,8 @@ class CheckMixin:
         )
         self.check_detail.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
         self._detail_map: dict[str, str] = {}
+        if self.report is not None:
+            self._render_report(self.report)
 
     def start_check(self) -> None:
         device = self._require_device()
@@ -131,6 +133,22 @@ class CheckMixin:
 
     def _check_done(self, report) -> None:
         self.report = report
+        self._render_report(report)
+        counts = report.counts()
+        self._set_status(tr("Hardware-Check: {verdict}", verdict=report.verdict))
+        self._log(
+            tr(
+                "Hardware-Check fertig: {verdict} ({ok} OK, {warn}, {fail}).",
+                verdict=report.verdict,
+                ok=counts["ok"],
+                warn=self._count_text("Hinweis", "Hinweise", counts["warn"]),
+                fail=tr("{n} Fehler", n=counts["fail"]),
+            ),
+            "ok" if report.verdict_status == "ok" else "warn",
+        )
+
+    def _render_report(self, report) -> None:
+        """Zeigt einen Bericht an (auch nach einem Sprachwechsel)."""
         self.check_tree.delete(*self.check_tree.get_children())
         self._detail_map.clear()
         for check in report.checks:
@@ -155,19 +173,9 @@ class CheckMixin:
         self.check_summary_var.set(f"{summary} → {report.verdict}")
         for button in (self.check_html_btn, self.check_json_btn, self.check_open_btn):
             button.configure(state="normal")
-        self._set_status(tr("Hardware-Check: {verdict}", verdict=report.verdict))
-        self._log(
-            tr(
-                "Hardware-Check fertig: {verdict} ({ok} OK, {warn}, {fail}).",
-                verdict=report.verdict,
-                ok=counts["ok"],
-                warn=self._count_text("Hinweis", "Hinweise", counts["warn"]),
-                fail=tr("{n} Fehler", n=counts["fail"]),
-            ),
-            "ok" if report.verdict_status == "ok" else "warn",
-        )
-        if report.checks:
-            self.check_tree.selection_set(self.check_tree.get_children()[0])
+        children = self.check_tree.get_children()
+        if children:
+            self.check_tree.selection_set(children[0])
             self._check_selected()
 
     def _check_error(self, exc) -> None:

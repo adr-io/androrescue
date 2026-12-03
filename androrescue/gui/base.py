@@ -25,6 +25,7 @@ from ..util import (
     open_path,
     resource_path,
 )
+from .flags import make_flag
 from .theme import (
     ACCENT,
     ACCENT_DARK,
@@ -193,22 +194,27 @@ class AppBase(tk.Tk):
         self.status_var = tk.StringVar(value=tr("Bereit."))
         ttk.Label(bar, textvariable=self.status_var, style="Muted.TLabel").pack(side="left")
 
-        # Sprachumschalter (unten in der Statusleiste)
-        self.lang_var = tk.StringVar(value=LANG_LABELS[get_language()])
-        lang_combo = ttk.Combobox(
-            bar,
-            textvariable=self.lang_var,
-            values=[LANG_LABELS[code] for code in ("de", "en")],
-            state="readonly",
-            width=9,
-        )
-        lang_combo.pack(side="left", padx=(14, 0))
-        lang_combo.bind("<<ComboboxSelected>>", self._on_language_selected)
-
         ttk.Label(bar, text=f"v{APP_VERSION}", style="Muted.TLabel").pack(side="right", padx=(8, 0))
         ttk.Button(bar, text=tr("Hilfe"), command=self._show_help).pack(side="right", padx=2)
         ttk.Button(bar, text=tr("Protokoll speichern"), command=self._save_log).pack(side="right", padx=2)
         ttk.Button(bar, text=tr("Leeren"), command=self._clear_log).pack(side="right", padx=2)
+
+        # Sprachumschalter mit Flaggen (unten rechts in der Statusleiste)
+        self._flags = {code: make_flag(code) for code in ("de", "en")}
+        language_bar = ttk.Frame(bar)
+        language_bar.pack(side="right", padx=(10, 8))
+        self._lang_buttons: dict[str, ttk.Button] = {}
+        for code in ("de", "en"):
+            button = ttk.Button(
+                language_bar,
+                text=LANG_LABELS[code],
+                image=self._flags[code],
+                compound="left",
+                command=lambda value=code: self._change_language(value),
+            )
+            button.pack(side="left", padx=2)
+            self._lang_buttons[code] = button
+        self._update_lang_buttons()
 
     def _build_log(self) -> None:
         frame = ttk.Frame(self, padding=(20, 0, 20, 4))
@@ -871,14 +877,18 @@ class AppBase(tk.Tk):
         self._log(tr("udev-Befehl in die Zwischenablage kopiert."), "muted")
 
     # ------------------------------------------------------------------ Sprache
-    def _on_language_selected(self, _event=None) -> None:
+    def _update_lang_buttons(self) -> None:
+        """Hebt die aktive Sprache hervor."""
+        for code, button in getattr(self, "_lang_buttons", {}).items():
+            button.configure(
+                style="Accent.TButton" if code == get_language() else "TButton"
+            )
+
+    def _change_language(self, code: str) -> None:
         """Sprachwechsel unten in der Statusleiste; Fenster wird neu aufgebaut."""
-        new_lang = self.lang_var.get()
-        code = next((code for code, label in LANG_LABELS.items() if label == new_lang), None)
-        if code is None or code == get_language():
+        if code == get_language():
             return
         if self._task_running:
-            self.lang_var.set(LANG_LABELS[get_language()])
             messagebox.showinfo(
                 tr("Bitte warten"),
                 tr("Sprache kann während einer laufenden Aufgabe nicht geändert werden. Bitte kurz warten."),
@@ -900,6 +910,10 @@ class AppBase(tk.Tk):
                 path = self.report_paths.get(item)
                 if path:
                     reports.append((str(values[0]) if values else "", path))
+        try:
+            tab_index = self.notebook.index(self.notebook.select())
+        except (AttributeError, tk.TclError):
+            tab_index = 0
         self.unbind_all("<MouseWheel>")
         self.unbind_all("<Button-4>")
         self.unbind_all("<Button-5>")
@@ -908,6 +922,10 @@ class AppBase(tk.Tk):
         self.quick = {}
         self.report_paths = {}
         self._build_ui()
+        try:
+            self.notebook.select(tab_index)
+        except (AttributeError, tk.TclError):
+            pass
         self.title(f"{APP_NAME} {APP_VERSION} – {tr(APP_TAGLINE)}")
         for title, path in reports:
             self._add_report(title, path)

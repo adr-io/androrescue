@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "androrescue"
-version = "1.1.0"
+version = "1.1.1"
 description = "Android-Datenrettung und Hardware-Check über ADB"
 readme = "README.md"
 requires-python = ">=3.10"

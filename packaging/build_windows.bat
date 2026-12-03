@@ -35,5 +35,5 @@ if not exist "dist\AndroRescue.exe" (
 echo.
 echo Fertig: dist\AndroRescue.exe  (GUI)
 echo         dist\AndroRescue-CLI.exe  (Kommandozeile)
-echo Optional als ZIP:  powershell -NoProfile -Command "Compress-Archive -Path 'dist\AndroRescue.exe','dist\AndroRescue-CLI.exe' -DestinationPath 'dist\AndroRescue-1.0.0-windows-x64.zip' -Force"
+echo Optional als ZIP:  powershell -NoProfile -Command "Compress-Archive -Path 'dist\AndroRescue.exe','dist\AndroRescue-CLI.exe' -DestinationPath 'dist\AndroRescue-1.1.1-windows-x64.zip' -Force"
 endlocal

@@ -46,6 +46,16 @@ def test_plural_helper():
     assert i18n.tr_plural(3, "Datei", "Dateien") == "files"
 
 
+def test_placeholder_named_text_does_not_shadow_argument():
+    """``text=`` ist ein gültiger Platzhalter (Regressionstest)."""
+    i18n.set_language("en")
+    assert i18n.tr("Hardware-Check: {text}", text="OK") == "Hardware check: OK"
+    assert (
+        i18n.tr("Bugreport fehlgeschlagen: {text}", text="timeout")
+        == "Bugreport failed: timeout"
+    )
+
+
 def test_long_texts_switch_language():
     german = i18n.tr_text("help.no_device")
     i18n.set_language("en")
